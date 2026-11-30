@@ -20,7 +20,7 @@ import { tableDate } from '../lib/format';
 const LOAD_ERROR = "We couldn't load this page. Please try again.";
 
 export default function UsersPage() {
-  const { organization, session, can, hasRole } = useAuth();
+  const { organization, session, can, hasRole, userRoles } = useAuth();
   const { branchId, inBranch } = useBranch();
   const [users,      setUsers]      = useState([]);
   const [roles,      setRoles]      = useState([]);
@@ -88,7 +88,13 @@ export default function UsersPage() {
   const reaches = g => (!g.branch_id && !g.warehouse_id) || inBranch(g.branch_id || whBranch[g.warehouse_id]);
   // someone with no access at all shows in every branch's list — otherwise removing a person's last access
   // makes them vanish as if deleted (2026-11-30, the user)
-  const inView = branchId ? users.filter(u => !(u.user_roles || []).length || u.user_roles.some(reaches)) : users;
+  // a viewer whose access is tied to a branch (a Branch Manager) sees only the people with access at that branch —
+  // not directors, the technical admin, other branches or people with no access (2026-11-30, the user)
+  const branchOnly = !userRoles.some(ur => !ur.branch_id && !ur.warehouse_id);
+  const myBranches = new Set(userRoles.map(ur => ur.branch_id || whBranch[ur.warehouse_id]).filter(Boolean));
+  const atMyBranch = g => myBranches.has(g.branch_id || whBranch[g.warehouse_id]) && inBranch(g.branch_id || whBranch[g.warehouse_id]);
+  const inView = branchOnly ? users.filter(u => (u.user_roles || []).some(atMyBranch))
+    : branchId ? users.filter(u => !(u.user_roles || []).length || u.user_roles.some(reaches)) : users;
   const filtered = !search
     ? inView
     : inView.filter(u => {
