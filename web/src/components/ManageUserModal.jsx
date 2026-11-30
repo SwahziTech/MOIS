@@ -53,7 +53,12 @@ export default function ManageUserModal({ user, organizationId, roles, branches,
     });
   };
 
-  const removeAccess = grantId => run(async () => {
+  // the last access: ask first — to change someone's role, add the new access before removing the old (2026-11-30)
+  const removeAccess = grantId => {
+    if (user.user_roles.length === 1 && !window.confirm(`This is ${name}'s only access. Without it they can sign in but see nothing.\n\nTo change their role, add the new access first, then remove this one.\n\nRemove it anyway?`)) return;
+    return revoke(grantId);
+  };
+  const revoke = grantId => run(async () => {
     const { error: err } = await supabase.from('user_roles').delete().eq('id', grantId);
     if (err) {
       console.error('revoke failed', err);

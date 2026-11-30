@@ -86,7 +86,9 @@ export default function UsersPage() {
   // (Directors, Technical admin), who can act on every branch
   const whBranch = Object.fromEntries(warehouses.map(w => [w.id, w.branch_id]));
   const reaches = g => (!g.branch_id && !g.warehouse_id) || inBranch(g.branch_id || whBranch[g.warehouse_id]);
-  const inView = branchId ? users.filter(u => (u.user_roles || []).some(reaches)) : users;
+  // someone with no access at all shows in every branch's list — otherwise removing a person's last access
+  // makes them vanish as if deleted (2026-11-30, the user)
+  const inView = branchId ? users.filter(u => !(u.user_roles || []).length || u.user_roles.some(reaches)) : users;
   const filtered = !search
     ? inView
     : inView.filter(u => {
