@@ -84,7 +84,7 @@ export default function ManageUserModal({ user, organizationId, roles, branches,
           ) : (
             <ul className="grant-list">
               {user.user_roles.map(g => {
-                const lockOwn = isSelf && g.role?.name === 'owner';
+                const lockOwn = isSelf;   // nobody removes their own access — another manager or director changes it (2026-11-30, the user)
                 return (
                   <li key={g.id} className="grant-row">
                     <span className="badge badge-accent"><ShieldCheck size={10} strokeWidth={2} />{roleLabel(g.role?.name)}</span>
@@ -92,7 +92,7 @@ export default function ManageUserModal({ user, organizationId, roles, branches,
                     <button type="button" className="icon-btn" disabled={busy || lockOwn}
                       onClick={() => removeAccess(g.id)}
                       aria-label={`Remove ${roleLabel(g.role?.name)} access`}
-                      title={lockOwn ? 'You cannot remove your own owner access' : 'Remove access'}>
+                      title={lockOwn ? 'You cannot remove your own access — ask another manager or director' : 'Remove access'}>
                       <Trash2 size={14} />
                     </button>
                   </li>
