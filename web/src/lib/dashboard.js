@@ -97,3 +97,13 @@ export async function loadWaiting({ inBranch, today }) {
     followUps: ld.error ? 0 : (ld.data || []).filter(x => inBranch(x.branch_id)).length,
   };
 }
+
+/** Money that went out in the period (2026-12-01, the user: "an expenditure card for all money / cash outflows"):
+ *  every outgoing movement Cash flow counts — supplier payments, expenses, wages, PAYE / NSSF… — by type */
+export async function loadSpending({ inBranch, from, to }) {
+  const { data, error } = await supabase.from('cash_movements').select('branch_id, kind, amount').eq('direction', 'out').gte('day', from).lte('day', to);
+  if (error) return null;
+  const byKind = {};
+  for (const x of (data || []).filter(m => inBranch(m.branch_id))) byKind[x.kind] = (byKind[x.kind] || 0) + Number(x.amount);
+  return { total: Object.values(byKind).reduce((t, v) => t + v, 0), byKind };
+}

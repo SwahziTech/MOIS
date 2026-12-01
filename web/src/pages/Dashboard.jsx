@@ -7,8 +7,8 @@ import { useBranch } from '../hooks/useBranch';
 import { loadFlagBranches } from '../lib/flagBranch';
 import { formatAmount, formatMoneyShort, dateText, tableDate } from '../lib/format';
 import { orgToday, loadInventoryRefs } from '../lib/inventory';
-import { loadProduction, loadSales, loadMaterialUse, loadProfit } from '../lib/reports';
-import { loadCuring, loadOpenOrders, loadLowStock, loadPayables, loadRecentSales, loadWaiting } from '../lib/dashboard';
+import { loadProduction, loadSales, loadMaterialUse } from '../lib/reports';
+import { loadCuring, loadOpenOrders, loadLowStock, loadRecentSales, loadWaiting, loadSpending } from '../lib/dashboard';
 import PageShell from '../components/PageShell';
 import { useUrlTab, Embedded } from '../lib/urlTab';
 import Staff from './Staff';
@@ -58,6 +58,8 @@ const STAGE = { order: 'Order', invoice: 'Invoice' };
  * counts). The month to date at the chosen branch; today's meter readings
  * stay at the top for those who take them.
  */
+const SPEND_KIND = { purchase: 'Suppliers', expense: 'Expenses', wages: 'Wages', statutory: 'PAYE · NSSF · WCF · SDL' };
+
 export default function Dashboard() {
   const { userRoles } = useAuth();
   const role = primaryRole(userRoles);
@@ -116,9 +118,9 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
     const args = { from, to: today, today, inBranch, branchId, refs, branches };
     const jobs = {
       overview: async () => {
-        const [sales, prod, profit, payables, curing, low, waiting, orders] = await Promise.all([
-          loadSales(args), loadProduction(args), loadProfit(args).catch(() => null), loadPayables(args), loadCuring(args), loadLowStock(args), loadWaiting(args), loadOpenOrders(args)]);
-        return { sales, prod, profit, payables, curing, low, waiting, orders };
+        const [sales, prod, spending, curing, low, waiting, orders] = await Promise.all([
+          loadSales(args), loadProduction(args), loadSpending(args), loadCuring(args), loadLowStock(args), loadWaiting(args), loadOpenOrders(args)]);
+        return { sales, prod, spending, curing, low, waiting, orders };
       },
       production: async () => {
         const [prod, curing, orders, mats] = await Promise.all([loadProduction(args), loadCuring(args), loadOpenOrders(args), loadMaterialUse(args).catch(() => [])]);
@@ -167,10 +169,10 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
           <div className="mm-stats">{!d ? wait : <>
             {card('Sales', short(d.sales.total), `${d.sales.docs} orders & invoices`, `/reports?tab=sales&from=${from}&to=${today}`)}
             {card('Received', short(d.sales.received), 'payments this month', '/sales')}
-            {card('Customers owe', short(d.sales.owed), 'all open sales', '/customers')}
-            {card('We owe', d.payables == null ? '—' : short(d.payables), 'suppliers & expenses', '/purchases')}
-            {card('Production', `${formatAmount(pcsOf(d.prod))} pcs`, `${formatAmount(bagsOf(d.prod))} bags of cement`, '/production/ledger')}
-            {card('Gross margin', d.profit ? short(d.profit.margin) : '—', d.profit?.sales ? `${n1((d.profit.margin / d.profit.sales) * 100)}% of delivered` : 'nothing delivered', `/reports?tab=profit&from=${from}&to=${today}`, 'Delivered without VAT less its production cost')}
+            {/* money out, all kinds; production by cement bags used (2026-12-01, the user) */}
+            {card('Expenditure', d.spending ? short(d.spending.total) : '—', 'money out this month', '/cash-flow?tab=monthly',
+              d.spending ? Object.entries(d.spending.byKind).map(([k, v]) => `${SPEND_KIND[k] || k}: ${formatAmount(Math.round(v))}`).join('\n') || 'Nothing paid out yet' : undefined)}
+            {card('Production', `${formatAmount(bagsOf(d.prod))} bags`, `cement used · ${formatAmount(pcsOf(d.prod))} pcs`, '/production/ledger')}
           </>}</div>
           <div className="card db-list">
             <div className="card-header"><h2 className="card-title">Needs attention</h2></div>
