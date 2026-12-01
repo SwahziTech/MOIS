@@ -27,6 +27,9 @@ export function AuthProvider({ children }) {
   const [orgWidePermissions, setOrgWidePermissions] = useState(EMPTY_SET);
   const [profileReady, setProfileReady] = useState(false);
   const [recovering,   setRecovering]   = useState(false);
+  // a SwahziTech admin login (149): chooses the company to open right after signing in; changing company = sign out
+  const [isPlatform,   setIsPlatform]   = useState(false);
+  const [companyChosen, setCompanyChosen] = useState(false);
   const loadedFor = useRef(null); // user id whose profile is loaded / loading
 
   // who the person is, their company and roles, as last read — kept on this device so the app opens at once
@@ -60,8 +63,13 @@ export function AuthProvider({ children }) {
     loadedFor.current = userId;
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(`mois.access.${userId}`) || 'null'); } catch { /* storage off */ }
+    let chosen = false;
+    try { chosen = !!localStorage.getItem(`mois.company.${userId}`); } catch { /* storage off */ }
+    setCompanyChosen(chosen);
+    if (cached?.platform) setIsPlatform(true);
     if (cached?.profile && cached.org) applyAccess(cached.profile, cached.org, cached.roles || []);
     else setProfileReady(false);
+    const platformAsk = supabase.rpc('is_platform_admin');
 
     const readProfile = () => patient(() => supabase.from('profiles').select('*').eq('id', userId).maybeSingle());
     let { data: profileData, error: profileErr } = await readProfile();
@@ -105,12 +113,15 @@ export function AuthProvider({ children }) {
     if (loadedFor.current !== userId) return;
     // a failed read (no connection) keeps what was shown; a good one replaces it and is kept for next time
     if (profileErr && cached?.profile) return;
+    const { data: platform } = await platformAsk;
+    if (loadedFor.current !== userId) return;
+    setIsPlatform(!!platform);
 
     // Flatten permissions into Sets: all grants, and org-wide grants only
     // (master-data writes require an org-wide grant — has_permission(), 018)
     applyAccess(profileData, org, roles);
     try {
-      if (profileData && org) localStorage.setItem(`mois.access.${userId}`, JSON.stringify({ profile: profileData, org, roles }));
+      if (profileData && org) localStorage.setItem(`mois.access.${userId}`, JSON.stringify({ profile: profileData, org, roles, platform: !!platform }));
       else localStorage.removeItem(`mois.access.${userId}`);
     } catch { /* storage off */ }
   }, [applyAccess]);
@@ -132,6 +143,7 @@ export function AuthProvider({ children }) {
         setPermissions(EMPTY_SET);
         setOrgWidePermissions(EMPTY_SET);
         setProfileReady(false);
+        setIsPlatform(false);
         return;
       }
       // Token refreshes re-fire this callback; only reload on a new user.
@@ -165,7 +177,13 @@ export function AuthProvider({ children }) {
 
   async function signOut() {
     // a shared office PC: the next person must not open on this person's details
-    try { if (session?.user?.id) localStorage.removeItem(`mois.access.${session.user.id}`); } catch { /* storage off */ }
+    try {
+      if (session?.user?.id) {
+        localStorage.removeItem(`mois.access.${session.user.id}`);
+        localStorage.removeItem(`mois.company.${session.user.id}`);   // the SwahziTech login chooses again next time
+      }
+    } catch { /* storage off */ }
+    setCompanyChosen(false);
     return supabase.auth.signOut();
   }
 
@@ -223,6 +241,17 @@ export function AuthProvider({ children }) {
     signOut,
     resetPassword,
     reloadProfile: () => session?.user?.id && loadProfile(session.user.id),
+    isPlatform,
+    companyChosen,
+    /** SwahziTech login: open a company (149), then load it */
+    openCompany: async orgId => {
+      const { error } = await supabase.rpc('platform_open_company', { p_org: orgId });
+      if (error) throw error;
+      try { localStorage.setItem(`mois.company.${session.user.id}`, orgId); localStorage.removeItem(`mois.access.${session.user.id}`); } catch { /* storage off */ }
+      applied.current = '';
+      await loadProfile(session.user.id);
+      setCompanyChosen(true);
+    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

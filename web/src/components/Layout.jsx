@@ -3,6 +3,7 @@ import { Building2, LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Sidebar from './Sidebar';
 import AuthBrand from './AuthBrand';
+import CompanyPicker from './CompanyPicker';
 import { BranchProvider, useBranch } from '../hooks/useBranch';
 import { Suspense } from 'react';
 import PageLoader from './PageLoader';
@@ -53,12 +54,14 @@ function BranchGate() {
 
 /** Wraps authenticated pages — redirects to /login if not authenticated */
 export function ProtectedLayout() {
-  const { isAuthenticated, loading, recovering, profile, organization } = useAuth();
+  const { isAuthenticated, loading, recovering, profile, organization, isPlatform, companyChosen } = useAuth();
   const location = useLocation();
 
   if (loading) return <FullscreenLoader />;
   if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
   if (recovering) return <Navigate to="/reset-password" replace />;
+  // the SwahziTech login chooses the company right after signing in (149)
+  if (isPlatform && !companyChosen) return <CompanyPicker />;
   if (profile && profile.status !== 'active') return <NoOrganization deactivated />;
   if (!profile?.organization_id || !organization) return <NoOrganization />;
   if (organization.status !== 'active') return <NoOrganization inactive />;

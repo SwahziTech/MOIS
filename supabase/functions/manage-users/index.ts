@@ -174,6 +174,9 @@ async function setStatus(caller: Caller, body: Record<string, unknown>) {
   const { data: target } = await admin
     .from('profiles').select('id').eq('id', userId).eq('organization_id', caller.orgId).maybeSingle();
   if (!target) throw new HttpError(404, 'User not found in your organization.');
+  // the SwahziTech login (149) is not the company's to switch off
+  const { data: platform } = await admin.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle();
+  if (platform) throw new HttpError(403, 'This is the SwahziTech support account.');
 
   // A Technical admin can only be deactivated by another Technical admin
   const { data: targetRoles } = await admin

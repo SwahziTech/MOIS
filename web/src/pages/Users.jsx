@@ -65,6 +65,7 @@ export default function UsersPage() {
           )
         `)
         .eq('organization_id', organization.id)
+        .eq('is_platform', false)   // the SwahziTech login is not one of the company's users (149)
         .order('created_at', { ascending: false }),   // newest on top (2026-10-25)
       supabase.from('roles').select('id, name').order('name'),
       supabase.from('branches').select('id, name').eq('status', 'active').order('name'),

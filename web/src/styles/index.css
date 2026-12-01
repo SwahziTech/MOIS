@@ -3351,3 +3351,11 @@ a.ih-line { color: inherit; text-decoration: none; }
   .ptc-chips::-webkit-scrollbar, .pp-chips::-webkit-scrollbar, .bn-strip::-webkit-scrollbar { display: none; }
   .page-tabs > *, .page-group > *, .filter-chips > *, .ptc-chips > *, .pp-chips > *, .bn-strip > * { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
 }
+
+/* SwahziTech login: choose the company (149) */
+.cp-list { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+.cp-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.cp-item:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-soft); }
+.cp-item:disabled { opacity: .6; cursor: default; }
+.cp-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
+.cp-name { flex: 1; font-weight: 600; }
