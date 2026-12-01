@@ -3359,3 +3359,14 @@ a.ih-line { color: inherit; text-decoration: none; }
 .cp-item:disabled { opacity: .6; cursor: default; }
 .cp-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
 .cp-name { flex: 1; font-weight: 600; }
+
+/* "View as" (150): the SwahziTech login working as a role — always on screen, with the way back */
+.viewas-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 400;
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  padding: 6px 16px; background: #f5c542; color: #3a2a00; font-size: var(--text-sm);
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, .18);
+}
+.viewas-bar .viewas-back { background: #3a2a00; color: #fff5d6; border-color: transparent; }
+.viewas-bar .viewas-back:hover { background: #000; }
+body:has(.viewas-bar) { padding-bottom: 44px; }

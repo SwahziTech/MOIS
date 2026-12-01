@@ -252,7 +252,26 @@ export function AuthProvider({ children }) {
       await loadProfile(session.user.id);
       setCompanyChosen(true);
     },
+    /** SwahziTech login working as another role (150): its one grant, or null while it is the Technical admin */
+    viewingAs: isPlatform && userRoles.length && !userRoles.some(ur => ur.role?.name === 'owner') ? userRoles[0] : null,
+    /** work as a role (and branch / store) — the database then applies that role's rules; the app opens afresh */
+    viewAs: async (roleId, branchId, warehouseId) => {
+      const { error } = await supabase.rpc('platform_view_as', { p_role: roleId, p_branch: branchId || null, p_warehouse: warehouseId || null });
+      if (error) throw error;
+      restartAs();
+    },
+    endViewAs: async () => {
+      const { error } = await supabase.rpc('platform_view_end');
+      if (error) throw error;
+      restartAs();
+    },
   };
+
+  // after a role change every page must load again under the new access: drop the kept copy and start at Home
+  function restartAs() {
+    try { localStorage.removeItem(`mois.access.${session.user.id}`); } catch { /* storage off */ }
+    window.location.assign('/');
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -15,7 +15,8 @@ import { roleLabel as labelOf } from '../lib/manageUsers';
 import ThemeToggle from './ThemeToggle';
 import AlertsBell from './AlertsBell';
 import { primaryRole, resolveMenu } from '../lib/menu';
-import { ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop } from 'lucide-react';
+import { ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop, Eye, Undo2 } from 'lucide-react';
+import { ViewAsModal } from './ViewAs';
 
 /*
  * The sidebar, 2026-10-30: 9 sections of up to 3 pages (the agreed layout).
@@ -161,7 +162,13 @@ export const navActive = (item, loc) => (item.group ? item.group.some(g => atEnt
 export const groupOf = loc => NAV_ITEMS.find(i => i.group?.some(g => atEntry(g, loc))) ?? null;
 
 export default function Sidebar() {
-  const { profile, session, organization, userRoles, can, signOut } = useAuth();
+  const { profile, session, organization, userRoles, can, signOut, isPlatform, viewingAs, endViewAs } = useAuth();
+  // the SwahziTech login: work as a role (150)
+  const [viewAsOpen, setViewAsOpen] = useState(false);
+  const viewAsItem = cls => isPlatform && (viewingAs
+    ? <button type="button" className={cls} onClick={() => endViewAs().catch(() => {})}><Undo2 size={15} /><span>Back to Technical admin</span></button>
+    : <button type="button" className={cls} onClick={() => setViewAsOpen(true)}><Eye size={15} /><span>View as…</span></button>);
+  const viewAsModal = viewAsOpen && <ViewAsModal onClose={() => setViewAsOpen(false)} />;
   const { branchId, setBranchId, branches, allowAll } = useBranch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -288,6 +295,7 @@ export default function Sidebar() {
                     <item.icon size={15} strokeWidth={1.8} /><span>{item.label}</span>
                   </Link>
                 ))}
+                {viewAsItem('tm-link')}
                 <button type="button" className="tm-link tm-signout" onClick={handleSignOut}><LogOut size={15} /><span>Sign out</span></button>
               </div>
             )}
@@ -320,6 +328,7 @@ export default function Sidebar() {
           );
         })}
       </nav>
+      {viewAsModal}
     </header>
   );
 
@@ -395,13 +404,14 @@ export default function Sidebar() {
 
       {/* User footer */}
       <div className="sidebar-footer">
-        {userOpen && sections.some(isOrg) && (
+        {userOpen && (sections.some(isOrg) || isPlatform) && (
           <div className="sb-user-menu" role="menu">
             {sections.filter(isOrg).flatMap(sec => sec.items).map(item => (
               <Link key={item.to} role="menuitem" to={hrefOf(item, can)} className={`sidebar-item${navActive(item, location) ? ' active' : ''}`}>
                 <item.icon size={16} strokeWidth={1.8} /><span>{item.label}</span>
               </Link>
             ))}
+            {viewAsItem('sidebar-item')}
           </div>
         )}
         <div className="sidebar-user" role="button" tabIndex={0} title="Organization" aria-expanded={userOpen} onClick={() => setUserOpen(o => !o)} onKeyDown={e => { if (e.key === 'Enter') setUserOpen(o => !o); }}>
@@ -418,6 +428,7 @@ export default function Sidebar() {
         </button>
       </div>
     </aside>
+    {viewAsModal}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import Sidebar from './Sidebar';
 import AuthBrand from './AuthBrand';
 import CompanyPicker from './CompanyPicker';
+import { ViewAsBar } from './ViewAs';
 import { BranchProvider, useBranch } from '../hooks/useBranch';
 import { Suspense } from 'react';
 import PageLoader from './PageLoader';
@@ -75,6 +76,7 @@ export function ProtectedLayout() {
           <BranchGate />
         </Suspense>
       </div>
+      <ViewAsBar />
     </BranchProvider>
   );
 }
