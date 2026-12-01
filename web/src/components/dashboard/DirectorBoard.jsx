@@ -156,18 +156,30 @@ export default function DirectorBoard() {
 
       {c ? (
         <div className="dd-cards">
-          <button type="button" className="dd-num dd-num-big" onClick={() => open('sales')}>
-            <span className="pl-label">Sales</span><strong>{short(c.sales)}</strong>
-            <span className="pl-help">{c.salesCount} sale{c.salesCount === 1 ? '' : 's'} made{change == null ? '' : ` · ${change >= 0 ? '+' : ''}${change}% vs ${period.compare.label}`}</span>
-          </button>
-          <button type="button" className="dd-num" onClick={() => open('cash')}>
-            <span className="pl-label">Weekly cash</span><strong>{short(c.sent)} sent</strong>
-            <span className="pl-help">{c.hasRequests ? `${short(c.spent)} spent · ${short(c.left)} left` : 'No requests yet'}</span>
-          </button>
-          <button type="button" className="dd-num" onClick={() => open('purchases')}>
-            <span className="pl-label">Purchases</span><strong>{short(c.paid)} paid</strong>
-            <span className="pl-help">{short(c.bought)} bought · <span className={c.toPay > 0 ? 'text-warning' : ''}>{short(c.toPay)} to pay</span></span>
-          </button>
+          {/* 2026-12-02, the user: Sales = all recorded, split confirmed / not yet; Expenditure = the directors' money out,
+              split purchases (and expenses) / weekly cash / bills */}
+          <div className="dd-num dd-num-big dd-split">
+            <button type="button" className="dd-split-main" onClick={() => open('sales')}>
+              <span className="pl-label">Sales</span><strong>{short(c.sales)}</strong>
+              <span className="pl-help">{c.salesCount} sale{c.salesCount === 1 ? '' : 's'} recorded{change == null ? '' : ` · ${change >= 0 ? '+' : ''}${change}% vs ${period.compare.label}`}</span>
+            </button>
+            <div className="dd-split-parts">
+              <button type="button" onClick={() => open('sales')} title="Payments a director confirmed (slip checked)"><span>Confirmed</span><strong>{short(c.confirmed)}</strong></button>
+              <Link to="/approvals?tab=payments" title="Not paid yet, or the payment slip is not confirmed yet"><span>Not yet</span><strong className={c.sales - c.confirmed > 0.5 ? 'text-warning' : ''}>{short(Math.max(c.sales - c.confirmed, 0))}</strong></Link>
+            </div>
+          </div>
+          <div className="dd-num dd-num-big dd-split">
+            <button type="button" className="dd-split-main" onClick={() => open('paid')}>
+              <span className="pl-label">Expenditure</span><strong>{short(c.out.total)}</strong>
+              <span className="pl-help">paid out by the directors</span>
+            </button>
+            <div className="dd-split-parts">
+              <button type="button" onClick={() => open('purchases')} title="Suppliers and expenses the directors paid directly"><span>Purchases</span><strong>{short(c.out.purchases)}</strong></button>
+              <button type="button" onClick={() => open('cash')} title={c.hasRequests ? `${short(c.spent)} spent at the branches · ${short(c.left)} left` : 'Sent to the branches'}><span>Weekly cash</span><strong>{short(c.out.cash)}</strong></button>
+              <button type="button" onClick={() => open('paid')} title="Electricity, and Pay › Other: rent, internet, phone credit, licences…"><span>Bills</span><strong>{short(c.out.bills)}</strong></button>
+              {c.out.salaries > 0 && <button type="button" onClick={() => open('paid')}><span>Salaries</span><strong>{short(c.out.salaries)}</strong></button>}
+            </div>
+          </div>
         </div>
       ) : unavailable}
 

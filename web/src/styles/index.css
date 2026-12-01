@@ -3380,3 +3380,29 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .nn-open { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .nn-open .nn-list { padding: 0; }
 .nn-open .dd-slips { margin: 0; }
+
+/* phones (2026-12-02, the user: "arrange them smart"): the period bar in two tidy rows — ‹ › and the period on one,
+   This month and the dropdown on the next; Needs you now one count a line */
+@media (max-width: 760px) {
+  .dd-period { flex-wrap: wrap; row-gap: 6px; }
+  .dd-period > span { flex: 1 1 calc(100% - 96px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dd-period .dd-reset, .dd-period .dd-select { flex: 1 1 0; min-width: 0; }
+  .dd-needs-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dd-needs-row .dd-need { min-height: 36px; }
+}
+
+/* Director view Sales / Expenditure cards (2026-12-02): the total on the left, its parts on the right */
+.dd-split { flex-direction: row; align-items: stretch; gap: 12px; cursor: default; }
+.dd-split-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; background: none; border: 0; padding: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.dd-split-parts { flex: 0 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding-left: 12px; border-left: 1px solid var(--border); }
+.dd-split-parts > * { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; background: none; border: 0; padding: 0; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.dd-split-parts > * strong { font-size: var(--text-sm); color: var(--text-primary); }
+.dd-split-parts > *:hover span { text-decoration: underline; }
+.dd-split-main strong { white-space: nowrap; }
+.dd-split-parts > * strong { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .dd-split .dd-split-main strong { font-size: 1.45rem; }
+  .dd-split { gap: 10px; }
+  .dd-split-parts { padding-left: 10px; }
+  .dd-period .dd-reset { justify-content: center; }
+}

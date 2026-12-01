@@ -124,7 +124,8 @@ export default function Purchases({ section = 'purchases' }) {
   const [deleting, setDeleting] = useState(null);   // a void purchase the technical admin is deleting
   // procurement (077): paying a purchase; an approved request being turned into an order; the branch's accounts to pay from
   const [paying, setPaying] = useState(null);
-  const [orderFrom, setOrderFrom] = useState(null);
+  // ?request=<id> opens that request (from the Director view's Needs you now, 2026-12-02)
+  const [orderFrom, setOrderFrom] = useState(() => { const id = new URLSearchParams(window.location.search).get('request'); return id ? { id } : null; });
   const [payAccounts, setPayAccounts] = useState([]);
   useEffect(() => { supabase.from('payment_accounts').select('id, name, branch_id, status').eq('status', 'active').order('display_order').then(({ data }) => setPayAccounts(data || [])); }, []);
   const [vatRates,  setVatRates]  = useState({});     // branch id → VAT rate (041)

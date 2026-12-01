@@ -26,7 +26,8 @@ import AddProofModal from '../purchases/AddProofModal';
  * directors could mark it Seen; 2026-11-06 the user: no reminder notes — the paid
  * transaction shows its own status and slip where it lives (e.g. the purchase).
  */
-const KINDS = [['supplier', 'Supplier'], ['expense', 'Expense / bill'], ['weekly_cash', 'Weekly cash'], ['salaries', 'Salaries'], ['other', 'Other']];
+// Other = bills: rent, internet, phone credit, licences… (2026-12-02: they count as Bills on the Director view)
+const KINDS = [['supplier', 'Supplier'], ['expense', 'Expense'], ['weekly_cash', 'Weekly cash'], ['salaries', 'Salaries'], ['other', 'Bill / other']];
 const KIND_LABEL = Object.fromEntries(KINDS);
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 const r2 = n => Math.round(n * 100) / 100;

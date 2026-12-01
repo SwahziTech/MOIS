@@ -117,7 +117,7 @@ async function loadNeeds({ inBranch, today }) {
 
 /** Everything the cards and their detail pages count, once; a period is then only a filter */
 export async function loadMoneyData() {
-  const [pa, mv, cr, pu, tot, ba, sa, ac, wx, wp] = await Promise.all([
+  const [pa, mv, cr, pu, tot, ba, sa, ac, wx, wp, sp, dx, dpp, dp] = await Promise.all([
     supabase.from('sale_payments').select('paid_on, amount, sale:sales!inner(branch_id)'),
     supabase.from('cash_movements').select('branch_id, day, direction, amount, kind'),
     supabase.from('cash_requests').select('branch_id, week_ending, status, opening_balance, last_week'),
@@ -131,6 +131,12 @@ export async function loadMoneyData() {
     // (2026-11-16, the user: "this is not all purchases, only the weekly cash")
     supabase.from('expenses').select('branch_id, paid_on, amount_paid').eq('status', 'recorded').eq('from_weekly_cash', true).gt('amount_paid', 0),
     supabase.from('purchase_payments').select('paid_on, amount, purchase:purchases!inner(branch_id, status)').eq('from_weekly_cash', true).eq('purchase.status', 'recorded'),
+    // 2026-12-02, the user: Sales split into payment confirmed by a director / not yet; Expenditure = the directors' money out —
+    // purchases and expenses they paid directly, weekly cash sent, bills (electricity, and Pay › Other: rent, internet, licences…)
+    supabase.from('sale_payment_proofs').select('payment_id').eq('status', 'confirmed'),
+    supabase.from('expenses').select('branch_id, paid_on, amount_paid, category:expense_categories(name)').eq('status', 'recorded').eq('from_weekly_cash', false).gt('amount_paid', 0),
+    supabase.from('purchase_payments').select('paid_on, amount, purchase:purchases!inner(branch_id, status)').eq('from_weekly_cash', false).eq('purchase.status', 'recorded'),
+    supabase.from('director_payments').select('branch_id, kind, ref_id, amount, paid_on').in('kind', ['other', 'expense', 'salaries']),
   ]);
   const err = pa.error || mv.error || cr.error || pu.error;
   if (err) throw err;
@@ -143,12 +149,21 @@ export async function loadMoneyData() {
       items: (p.lines || []).filter(l => l.tx?.material?.name).map(l => ({ name: l.tx.material.name, unit: l.tx.unit?.symbol ?? '', qty: n(l.tx.entered_quantity), price: n(l.unit_price), amount: n(l.line_amount) })) })),
     batches: (ba.data || []).filter(b => (b.outputs || []).some(o => o.is_primary)),
     sales: (sa.data || []).map(x => ({ id: x.id, no: x.sale_no, branch_id: x.branch_id, day: x.sale_date, total: n(x.total),
-      paid: sum(x.payments || [], p => p.amount), payments: (x.payments || []).map(p => ({ id: p.id, paid_on: p.paid_on })), accounts: [...new Set((x.payments || []).map(p => p.account_id).filter(Boolean))],
+      paid: sum(x.payments || [], p => p.amount), payments: (x.payments || []).map(p => ({ id: p.id, paid_on: p.paid_on, amount: n(p.amount) })), accounts: [...new Set((x.payments || []).map(p => p.account_id).filter(Boolean))],
       lines: (x.lines || []).sort((a, b) => a.line_no - b.line_no).map(l => ({ product_id: l.product_id, item_name: l.item_name, color_id: l.color_id, quantity: n(l.quantity), total: n(l.total) })) })),
     accountName: Object.fromEntries((ac.data || []).map(a => [a.id, a.name])),
     weeklySpent: [
       ...(wx.data || []).map(e => ({ branch_id: e.branch_id, day: e.paid_on, amount: n(e.amount_paid) })),
       ...(wp.data || []).map(p => ({ branch_id: p.purchase.branch_id, day: p.paid_on, amount: n(p.amount) })),
+    ].filter(x => x.day),
+    confirmedPayments: new Set((sp.data || []).map(x => x.payment_id)),
+    // what left the directors, each with its group (weekly cash sent comes from moves: kind topup)
+    directOut: [
+      ...(dpp.data || []).map(p => ({ branch_id: p.purchase.branch_id, day: p.paid_on, amount: n(p.amount), group: 'purchases' })),
+      ...(dx.data || []).map(e => ({ branch_id: e.branch_id, day: e.paid_on, amount: n(e.amount_paid), group: /^electricity/i.test(e.category?.name ?? '') ? 'bills' : 'purchases' })),
+      // Pay window entries that are not a recorded purchase / expense / pay sheet of their own
+      ...(dp.data || []).filter(x => x.kind === 'other' || (x.kind === 'expense' && !x.ref_id)).map(x => ({ branch_id: x.branch_id, day: x.paid_on, amount: n(x.amount), group: x.kind === 'other' ? 'bills' : 'purchases' })),
+      ...(dp.data || []).filter(x => x.kind === 'salaries').map(x => ({ branch_id: x.branch_id, day: x.paid_on, amount: n(x.amount), group: 'salaries' })),
     ].filter(x => x.day),
   };
 }
@@ -164,6 +179,11 @@ export function cardsFor(data, { from, to, compare }, inBranch) {
   const bought = data.purchases.filter(x => inBranch(x.branch_id) && inRange(x.day, from, to));
   return {
     sales: made(from, to),
+    // payments a director confirmed (slip checked), on the period's sales; the rest of the total is not yet
+    confirmed: sum(data.sales.filter(x => inBranch(x.branch_id) && inRange(x.day, from, to)), x => Math.min(x.total, sum(x.payments.filter(p => data.confirmedPayments?.has(p.id)), p => p.amount))),
+    out: (() => { const o = { purchases: 0, cash: sentIn(from, to), bills: 0, salaries: 0 };
+      for (const x of (data.directOut || []).filter(y => inBranch(y.branch_id) && inRange(y.day, from, to))) o[x.group] += x.amount;
+      return { ...o, total: o.purchases + o.cash + o.bills + o.salaries }; })(),
     salesCount: data.sales.filter(x => inBranch(x.branch_id) && inRange(x.day, from, to)).length,
     salesBefore: compare ? made(compare.from, compare.to) : null,
     sent: sentIn(from, to),
