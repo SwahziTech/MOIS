@@ -49,13 +49,12 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
   // every count opens its list here (2026-12-02, the user), except slips for someone who can't confirm them
   const isOpenable = x => (x.key === 'proofs' ? canConfirm : ['cash', 'orders', 'requests', 'approvals', 'pay-pay'].includes(x.key));
   const shownKey = needs.some(x => x.key === openKey && isOpenable(x)) ? openKey : null;
-  const toApprove = (cash || []).filter(r => r.status === 'with_directors'), toPay = (cash || []).filter(r => r.status === 'approved');
   // each row's figure in small text (2026-12-02, the user: "to the right of each, the amount / summary")
   const [sums, setSums] = useState({});
   useEffect(() => {
     const keys = needs.map(x => x.key);
     Promise.all([
-      keys.includes('requests') ? supabase.from('purchase_requests').select('branch_id, lines:purchase_request_lines(kind, quantity, unit_price, amount)').eq('status', 'waiting') : { data: [] },
+      keys.includes('requests') ? supabase.from('purchase_requests').select('branch_id, requested_on, lines:purchase_request_lines(line_no, kind, quantity, unit_price, amount, description, material:materials(name))').eq('status', 'waiting').order('requested_on', { ascending: false }) : { data: [] },
       keys.includes('proofs') ? supabase.from('sale_payment_proofs').select('branch_id, payment:sale_payments(amount)').eq('status', 'waiting') : { data: [] },
       keys.includes('pay-pay') ? supabase.from('pay_sheets').select('branch_id, total').eq('status', 'approved').neq('cycle', 'weekly') : { data: [] },
       keys.includes('approvals') ? supabase.from('pending_changes').select('branch_id, summary').eq('status', 'pending').order('requested_at', { ascending: false }) : { data: [] },
@@ -64,6 +63,9 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
       const lineAmt = l => (l.kind === 'expense' ? Number(l.amount || 0) : Number(l.quantity || 0) * Number(l.unit_price || 0));
       setSums({
         requests: mine(rq).reduce((t, r) => t + (r.lines || []).reduce((u, l) => u + lineAmt(l), 0), 0),
+        // what is asked, by name (2026-12-02, the user): the newest request's first item, '+ n more' for the rest
+        requestNames: (() => { const names = mine(rq).flatMap(r => [...(r.lines || [])].sort((a, b) => a.line_no - b.line_no).map(l => (l.kind === 'expense' ? l.description : l.material?.name)).filter(Boolean));
+          return names.length ? names[0] + (names.length > 1 ? ` + ${names.length - 1} more` : '') : ''; })(),
         proofs: mine(pf).reduce((t, x) => t + Number(x.payment?.amount || 0), 0),
         'pay-pay': mine(ps).reduce((t, x) => t + Number(x.total || 0), 0),
         approvals: mine(ap)[0]?.summary ?? '',
@@ -90,7 +92,7 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
           const on = shownKey === x.key;
           const body = <>
             <strong className="nn-count">{x.count}</strong>
-            <span className="nn-label">{label}</span>
+            <span className="nn-label">{label}{x.key === 'requests' && sums.requestNames && <small className="nn-what">{sums.requestNames}</small>}</span>
             <span className="nn-sum">{summaryOf(x)}</span>
             <ChevronDown size={18} className="nn-chev" />
           </>;
