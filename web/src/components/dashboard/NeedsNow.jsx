@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FileText, ChevronDown } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
@@ -16,11 +16,15 @@ import OrderDetail from '../purchases/OrderDetail';
  * a kind. Payment slips: the count opens them all under the line. Weekly cash: opens each request; its document icon opens the report full screen as the PDF page, where the
  * director comments changes or approves it for payment. Other kinds go to their page.
  */
-const LABEL = { proofs: 'Payment slips to confirm', cash: 'Weekly cash requests', orders: 'Orders to pay' };
+const LABEL = { daily: 'Daily report updated', proofs: 'Payment slips to confirm', cash: 'Weekly cash requests', orders: 'Orders to pay' };
 
 export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
   const { organization } = useAuth();
   const money = v => formatMoney(v, organization?.currency_code);
+  const { branches } = useBranch();
+  const branchNameOf = id => branches.find(b => b.id === id)?.name ?? 'Branch';
+  // when the last entry was made, in the company's time: 14:20 (with the day when it isn't the report's day)
+  const timeOf = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: organization?.timezone || undefined });
   // the card the director opened stays open after a slip is confirmed and the board reloads, and after a
   // page refresh (2026-11-16, the user) — kept for this browser session
   const [openKey, setOpenKeyRaw] = useState(() => { try { return sessionStorage.getItem('mois:needs-open') || null; } catch { return null; } });
@@ -47,7 +51,7 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
   // back to the one line of counts (2026-12-01, the user: the old look, opened in place) — a count opens its
   // list under the line (slips, weekly cash, orders to pay); the rest go to their page
   // every count opens its list here (2026-12-02, the user), except slips for someone who can't confirm them
-  const isOpenable = x => (x.key === 'proofs' ? canConfirm : ['cash', 'orders', 'requests', 'approvals', 'pay-pay'].includes(x.key));
+  const isOpenable = x => (x.key === 'proofs' ? canConfirm : ['daily', 'cash', 'orders', 'requests', 'approvals', 'pay-pay'].includes(x.key));
   const shownKey = needs.some(x => x.key === openKey && isOpenable(x)) ? openKey : null;
   // each row's figure in small text (2026-12-02, the user: "to the right of each, the amount / summary")
   const [sums, setSums] = useState({});
@@ -76,6 +80,7 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
     // the amount only; to approve / to pay shows when the row opens
     if (x.key === 'cash') return cash?.length ? money(cash.reduce((t, r) => t + asked(r), 0)) : '';
     if (x.key === 'orders') return orders?.length ? money(orders.reduce((t, r) => t + r.toPay, 0)) : '';
+    if (x.key === 'daily') return x.rows?.[0] ? timeOf(x.rows[0].at) : '';
     if (x.key === 'approvals') return sums.approvals ?? '';
     return sums[x.key] != null ? money(Math.round(sums[x.key])) : '';
   };
@@ -92,7 +97,7 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
           const on = shownKey === x.key;
           const body = <>
             <strong className="nn-count">{x.count}</strong>
-            <span className="nn-label">{label}{x.key === 'requests' && sums.requestNames && <small className="nn-what">{sums.requestNames}</small>}</span>
+            <span className="nn-label">{label}{x.key === 'requests' && sums.requestNames && <small className="nn-what">{sums.requestNames}</small>}{x.key === 'daily' && x.rows?.[0] && <small className="nn-what">{branchNameOf(x.rows[0].branch_id)} · {dateText(x.rows[0].day)}{x.rows.length > 1 ? ` + ${x.rows.length - 1} more` : ''}</small>}</span>
             <span className="nn-sum">{summaryOf(x)}</span>
             <ChevronDown size={18} className="nn-chev" />
           </>;
@@ -102,6 +107,7 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
                 ? <button type="button" className="nn-row-head" aria-expanded={on} onClick={() => setOpenKey(on ? null : x.key)}>{body}</button>
                 : <Link to={x.to} className="nn-row-head">{body}</Link>}
               {on && <div className="nn-open">
+                {x.key === 'daily' && <DailyList rows={x.rows} timeOf={timeOf} />}
                 {x.key === 'proofs' && <WaitingSlips inBranch={inBranch} onChanged={onChanged} />}
                 {x.key === 'orders' && <OrderList rows={orders} money={money} onPaid={reloadAll} />}
                 {x.key === 'cash' && <CashList rows={cash} asked={asked} money={money} onPaid={reloadAll} />}
@@ -262,6 +268,29 @@ function PaySheetList({ inBranch, money, onPaid }) {
         </div>
       ))}
       {paying && <PayModal preset={{ kind: 'salaries', branch: paying.branch_id, ref: paying.id }} onClose={() => setPaying(null)} onSaved={() => { setPaying(null); onPaid?.(); }} />}
+    </div>
+  );
+}
+
+/* Daily reports with new entries the director hasn't opened (151): Open shows that branch's report for the day,
+ * and opening it marks it read for this director only */
+function DailyList({ rows, timeOf }) {
+  const { branches, setBranchId } = useBranch();
+  const navigate = useNavigate();
+  return (
+    <div className="nn-list">
+      {rows.map(r => {
+        const go = () => { setBranchId(r.branch_id); navigate(`/daily-report?date=${r.day}`); };
+        return (
+          <div key={`${r.branch_id}${r.day}`} className="nn-item">
+            <button type="button" className="nn-item-main" onClick={go} title="Open the daily report">
+              <strong>{branches.find(b => b.id === r.branch_id)?.name ?? 'Branch'} · {dateText(r.day)}</strong>
+              <span className="pl-help">Last entry at {timeOf(r.at)}</span>
+            </button>
+            <button type="button" className="btn btn-primary btn-sm nn-pdf" onClick={go}>Open</button>
+          </div>
+        );
+      })}
     </div>
   );
 }

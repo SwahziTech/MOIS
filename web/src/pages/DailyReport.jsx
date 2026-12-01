@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import { Copy, Check, FileText } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useBranch } from '../hooks/useBranch';
@@ -28,7 +29,8 @@ export default function DailyReport() {
   const { branchId, branchName } = useBranch();
   const today = orgToday(organization?.timezone);
   const [tab, setTab] = useUrlTab('write');
-  const [date, setDate] = useState(today);
+  // ?date= opens that day (from the Director view's "Daily report updated", 2026-12-02)
+  const [date, setDate] = useState(() => { const d = new URLSearchParams(window.location.search).get('date'); return /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d <= today ? d : today; });
   const [refs, setRefs] = useState(null);
   const [facts, setFacts] = useState(null);
   const [error, setError] = useState('');
@@ -39,7 +41,11 @@ export default function DailyReport() {
   async function load() {
     if (!branchId || !refs) return;
     setError(''); setFacts(null);
-    try { setFacts(await loadDayFacts({ branchId, date, today, refs })); } catch (e) { console.error(e); setError("We couldn't load the day."); }
+    try {
+      setFacts(await loadDayFacts({ branchId, date, today, refs }));
+      // seen by me: it leaves my "Needs you now" until something new is entered for that day (151)
+      supabase.rpc('mark_daily_report_seen', { p_branch: branchId, p_day: date }).then(() => {}, () => {});
+    } catch (e) { console.error(e); setError("We couldn't load the day."); }
   }
   useEffect(() => { load(); }, [branchId, date, refs]); // eslint-disable-line react-hooks/exhaustive-deps
 

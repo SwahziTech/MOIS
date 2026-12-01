@@ -91,8 +91,32 @@ export async function loadOrdersToPay() {
     .sort((a, b) => (a.order_date < b.order_date ? 1 : -1));
 }
 
+/** A branch's daily report counts as updated when something is recorded for that day (production, meter readings);
+ *  it stays first for each director until that director opens it (151, 2026-12-02, the user). Last three days. */
+async function loadDailyUpdates({ inBranch, today }) {
+  const since = dayShift(today, -2);
+  const [b, r, s] = await Promise.all([
+    supabase.from('production_batches').select('branch_id, batch_date, created_at, updated_at').gte('batch_date', since),
+    supabase.from('power_readings').select('branch_id, read_on, created_at').gte('read_on', since),
+    supabase.from('daily_report_seen').select('branch_id, day, seen_at').gte('day', since),
+  ]);
+  if (s.error) return null;   // before 151 is live
+  const last = {};
+  const note = (branch, day, at) => {
+    if (!branch || !day || !at || !inBranch(branch)) return;
+    const k = `${branch}|${day}`;
+    if (!last[k] || new Date(at) > new Date(last[k])) last[k] = at;
+  };
+  for (const x of b.data || []) note(x.branch_id, x.batch_date, x.updated_at && x.updated_at > x.created_at ? x.updated_at : x.created_at);
+  for (const x of r.data || []) note(x.branch_id, x.read_on, x.created_at);
+  const seen = Object.fromEntries((s.data || []).map(x => [`${x.branch_id}|${x.day}`, x.seen_at]));
+  return Object.entries(last).filter(([k, at]) => !seen[k] || new Date(seen[k]) < new Date(at))
+    .map(([k, at]) => { const [branch_id, day] = k.split('|'); return { branch_id, day, at }; })
+    .sort((x, y) => (x.day === y.day ? (x.at < y.at ? 1 : -1) : x.day < y.day ? 1 : -1));
+}
+
 async function loadNeeds({ inBranch, today }) {
-  const [ch, cr, ps, pr, pp, po] = await Promise.all([
+  const [ch, cr, ps, pr, pp, po, daily] = await Promise.all([
     supabase.from('pending_changes').select('branch_id').eq('status', 'pending'),
     // approved is not paid: it stays here until it is paid (2026-11-16, the user)
     supabase.from('cash_requests').select('branch_id').in('status', ['with_directors', 'approved']),
@@ -102,9 +126,12 @@ async function loadNeeds({ inBranch, today }) {
     supabase.from('sale_payment_proofs').select('branch_id').eq('status', 'waiting'),
     // pay first (129): an approved order goes to the directors to pay
     loadOrdersToPay(),
+    loadDailyUpdates({ inBranch, today }).catch(() => null),
   ]);
   const pay = (ps.data || []).filter(x => inBranch(x.branch_id));
   return [
+    // always first, until each director has read it (2026-12-02, the user)
+    { key: 'daily', count: daily?.length ?? 0, label: 'daily report updated', to: '/daily-report', rows: daily ?? [] },
     { key: 'requests', count: (pr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'purchase requests waiting', to: '/orders' },
     { key: 'orders', count: po.filter(x => inBranch(x.branch_id)).length, label: 'orders to pay', to: '/orders' },
     { key: 'cash', count: (cr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'weekly cash requests', to: '/weekly-cash' },
