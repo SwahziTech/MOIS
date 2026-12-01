@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileText, ChevronDown } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
 import { useBranch } from '../../hooks/useBranch';
@@ -50,36 +50,67 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
   const isOpenable = x => (x.key === 'proofs' ? canConfirm : ['cash', 'orders', 'requests', 'approvals', 'pay-pay'].includes(x.key));
   const shownKey = needs.some(x => x.key === openKey && isOpenable(x)) ? openKey : null;
   const toApprove = (cash || []).filter(r => r.status === 'with_directors'), toPay = (cash || []).filter(r => r.status === 'approved');
-  const summaryOf = x => x.key === 'orders' && orders?.length
-    // what is asked, each item: Dust · 20 Trip/Truck · Tsh 3,040,000 (2026-11-16, the user)
-    ? orders.flatMap(r => (r.lines || []).map(l => [l.material?.name ?? 'Material', `${formatAmount(Number(l.quantity))} ${l.unit?.symbol ?? ''}`.trim(),
-        l.unit_price != null ? money(Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100) : 'no price'].join(' · ')).concat(r.paid > 0 ? [`paid ${money(r.paid)}, ${money(r.toPay)} to pay`] : [])).join('  ·  ')
-    : x.key === 'cash' && cash?.length
-    ? [toApprove.length ? `${toApprove.length} to approve · ${money(toApprove.reduce((t, r) => t + asked(r), 0))}` : null,
-       toPay.length ? `${toPay.length} to pay · ${money(toPay.reduce((t, r) => t + asked(r), 0))}` : null].filter(Boolean).join(' · ') : undefined;
+  // each row's figure in small text (2026-12-02, the user: "to the right of each, the amount / summary")
+  const [sums, setSums] = useState({});
+  useEffect(() => {
+    const keys = needs.map(x => x.key);
+    Promise.all([
+      keys.includes('requests') ? supabase.from('purchase_requests').select('branch_id, lines:purchase_request_lines(kind, quantity, unit_price, amount)').eq('status', 'waiting') : { data: [] },
+      keys.includes('proofs') ? supabase.from('sale_payment_proofs').select('branch_id, payment:sale_payments(amount)').eq('status', 'waiting') : { data: [] },
+      keys.includes('pay-pay') ? supabase.from('pay_sheets').select('branch_id, total').eq('status', 'approved').neq('cycle', 'weekly') : { data: [] },
+      keys.includes('approvals') ? supabase.from('pending_changes').select('branch_id, summary').eq('status', 'pending').order('requested_at', { ascending: false }) : { data: [] },
+    ]).then(([rq, pf, ps, ap]) => {
+      const mine = rows => (rows.data || []).filter(x => !x.branch_id || inBranch(x.branch_id));
+      const lineAmt = l => (l.kind === 'expense' ? Number(l.amount || 0) : Number(l.quantity || 0) * Number(l.unit_price || 0));
+      setSums({
+        requests: mine(rq).reduce((t, r) => t + (r.lines || []).reduce((u, l) => u + lineAmt(l), 0), 0),
+        proofs: mine(pf).reduce((t, x) => t + Number(x.payment?.amount || 0), 0),
+        'pay-pay': mine(ps).reduce((t, x) => t + Number(x.total || 0), 0),
+        approvals: mine(ap)[0]?.summary ?? '',
+      });
+    });
+  }, [needs.map(x => `${x.key}${x.count}`).join(), reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const summaryOf = x => {
+    // the amount only; to approve / to pay shows when the row opens
+    if (x.key === 'cash') return cash?.length ? money(cash.reduce((t, r) => t + asked(r), 0)) : '';
+    if (x.key === 'orders') return orders?.length ? money(orders.reduce((t, r) => t + r.toPay, 0)) : '';
+    if (x.key === 'approvals') return sums.approvals ?? '';
+    return sums[x.key] != null ? money(Math.round(sums[x.key])) : '';
+  };
   const reloadAll = () => { setReloadKey(k => k + 1); onChanged?.(); };
 
+  // one row a kind (2026-12-02, the user): count · what · its figure in small text · ▾ at the far end; the row opens
+  // its list right under it
   return (
     <section className="dd-block dd-needs">
       <div className="dd-head"><span>Needs you now</span><span className="pl-help">{total} item{total === 1 ? '' : 's'}</span></div>
-      <div className="dd-needs-row">
+      <div className="nn-rows">
         {needs.map(x => {
           const label = (LABEL[x.key] ?? x.label).toLowerCase();
-          const body = <><strong>{x.count}</strong><span>{label}</span></>;
-          return isOpenable(x)
-            ? <button key={x.key} type="button" className={`dd-need${shownKey === x.key ? ' is-open' : ''}`} aria-expanded={shownKey === x.key}
-                title={summaryOf(x)} onClick={() => setOpenKey(shownKey === x.key ? null : x.key)}>{body}</button>
-            : <Link key={x.key} to={x.to} className="dd-need" title={summaryOf(x)}>{body}</Link>;
+          const on = shownKey === x.key;
+          const body = <>
+            <strong className="nn-count">{x.count}</strong>
+            <span className="nn-label">{label}</span>
+            <span className="nn-sum">{summaryOf(x)}</span>
+            <ChevronDown size={18} className="nn-chev" />
+          </>;
+          return (
+            <div key={x.key} className={`nn-row${on ? ' is-open' : ''}`}>
+              {isOpenable(x)
+                ? <button type="button" className="nn-row-head" aria-expanded={on} onClick={() => setOpenKey(on ? null : x.key)}>{body}</button>
+                : <Link to={x.to} className="nn-row-head">{body}</Link>}
+              {on && <div className="nn-open">
+                {x.key === 'proofs' && <WaitingSlips inBranch={inBranch} onChanged={onChanged} />}
+                {x.key === 'orders' && <OrderList rows={orders} money={money} onPaid={reloadAll} />}
+                {x.key === 'cash' && <CashList rows={cash} asked={asked} money={money} onPaid={reloadAll} />}
+                {x.key === 'requests' && <RequestList inBranch={inBranch} money={money} />}
+                {x.key === 'approvals' && <ApprovalList inBranch={inBranch} />}
+                {x.key === 'pay-pay' && <PaySheetList inBranch={inBranch} money={money} onPaid={reloadAll} />}
+              </div>}
+            </div>
+          );
         })}
       </div>
-      {shownKey && <div className="nn-open">
-        {shownKey === 'proofs' && <WaitingSlips inBranch={inBranch} onChanged={onChanged} />}
-        {shownKey === 'orders' && <OrderList rows={orders} money={money} onPaid={reloadAll} />}
-        {shownKey === 'cash' && <CashList rows={cash} asked={asked} money={money} onPaid={reloadAll} />}
-        {shownKey === 'requests' && <RequestList inBranch={inBranch} money={money} />}
-        {shownKey === 'approvals' && <ApprovalList inBranch={inBranch} />}
-        {shownKey === 'pay-pay' && <PaySheetList inBranch={inBranch} money={money} onPaid={reloadAll} />}
-      </div>}
     </section>
   );
 }
