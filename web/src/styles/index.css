@@ -2439,7 +2439,7 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 @media print { .m-topbar, .m-backdrop { display: none; } .main-wrapper { padding-top: 0; } }
 
 /* The director's dashboard: phone first (2026-10-30) */
-.dd { display: grid; gap: 12px; min-width: 0; }
+.dd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }   /* one track no wider than the screen (2026-12-01: a long line pushed the board 10px past a phone screen) */
 .dd-block { background: var(--bg-card, var(--bg-surface)); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
 .dd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 600; font-size: var(--text-sm); margin-bottom: 8px; }
 .dd-head a { color: inherit; text-decoration: none; }
@@ -3371,3 +3371,12 @@ a.ih-line { color: inherit; text-decoration: none; }
 .viewas-bar .viewas-back { background: #3a2a00; color: #fff5d6; border-color: transparent; }
 .viewas-bar .viewas-back:hover { background: #000; }
 body:has(.viewas-bar) { padding-bottom: 44px; }
+
+/* Needs you now as one line of counts again (2026-12-01): a count opens its list under the line */
+button.dd-need { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0; text-align: left; cursor: pointer; font: inherit; }
+.dd-need:hover span { text-decoration: underline; }
+.dd-need.is-open { border-bottom-color: var(--accent); }
+.dd-need.is-open strong { color: var(--accent); }
+.nn-open { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.nn-open .nn-list { padding: 0; }
+.nn-open .dd-slips { margin: 0; }

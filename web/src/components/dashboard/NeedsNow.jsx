@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
 import { useBranch } from '../../hooks/useBranch';
@@ -12,9 +12,8 @@ import { loadOrdersToPay } from '../../lib/directorBoard';
 import OrderDetail from '../purchases/OrderDetail';
 
 /*
- * "Needs you now" for the directors, grouped (2026-11-16, the user): one card a kind, with its number in
- * a badge. Payment slips: one card, opened to show them all. Weekly cash: one card with a summary, opened
- * to show each request; its document icon opens the report full screen as the PDF page, where the
+ * "Needs you now" for the directors (2026-11-16; one line of counts again 2026-12-01, the user): one count
+ * a kind. Payment slips: the count opens them all under the line. Weekly cash: opens each request; its document icon opens the report full screen as the PDF page, where the
  * director comments changes or approves it for payment. Other kinds go to their page.
  */
 const LABEL = { proofs: 'Payment slips to confirm', cash: 'Weekly cash requests', orders: 'Orders to pay' };
@@ -45,39 +44,38 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
   }, [hasOrders, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = needs.reduce((t, x) => t + x.count, 0);
 
+  // back to the one line of counts (2026-12-01, the user: the old look, opened in place) — a count opens its
+  // list under the line (slips, weekly cash, orders to pay); the rest go to their page
+  const isOpenable = x => (x.key === 'proofs' && canConfirm) || x.key === 'cash' || x.key === 'orders';
+  const shownKey = needs.some(x => x.key === openKey && isOpenable(x)) ? openKey : null;
+  const toApprove = (cash || []).filter(r => r.status === 'with_directors'), toPay = (cash || []).filter(r => r.status === 'approved');
+  const summaryOf = x => x.key === 'orders' && orders?.length
+    // what is asked, each item: Dust · 20 Trip/Truck · Tsh 3,040,000 (2026-11-16, the user)
+    ? orders.flatMap(r => (r.lines || []).map(l => [l.material?.name ?? 'Material', `${formatAmount(Number(l.quantity))} ${l.unit?.symbol ?? ''}`.trim(),
+        l.unit_price != null ? money(Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100) : 'no price'].join(' · ')).concat(r.paid > 0 ? [`paid ${money(r.paid)}, ${money(r.toPay)} to pay`] : [])).join('  ·  ')
+    : x.key === 'cash' && cash?.length
+    ? [toApprove.length ? `${toApprove.length} to approve · ${money(toApprove.reduce((t, r) => t + asked(r), 0))}` : null,
+       toPay.length ? `${toPay.length} to pay · ${money(toPay.reduce((t, r) => t + asked(r), 0))}` : null].filter(Boolean).join(' · ') : undefined;
+  const reloadAll = () => { setReloadKey(k => k + 1); onChanged?.(); };
+
   return (
     <section className="dd-block dd-needs">
-      <div className="dd-head"><span>Needs you now</span><span className="nn-badge" aria-label={`${total} items`}>{total}</span></div>
-      <div className="nn-cards">
+      <div className="dd-head"><span>Needs you now</span><span className="pl-help">{total} item{total === 1 ? '' : 's'}</span></div>
+      <div className="dd-needs-row">
         {needs.map(x => {
-          const expandable = (x.key === 'proofs' && canConfirm) || x.key === 'cash' || x.key === 'orders';
-          const on = openKey === x.key;
-          const toApprove = (cash || []).filter(r => r.status === 'with_directors'), toPay = (cash || []).filter(r => r.status === 'approved');
-          // the items first, even on the closed card (2026-11-16, the user): Dust 20 Trip/Truck · Tsh …
-          const summary = x.key === 'orders' && orders?.length
-            // what is asked, each item: Dust · 20 Trip/Truck · Tsh 3,040,000 (2026-11-16, the user)
-            ? orders.flatMap(r => (r.lines || []).map(l => [l.material?.name ?? 'Material', `${formatAmount(Number(l.quantity))} ${l.unit?.symbol ?? ''}`.trim(),
-                l.unit_price != null ? money(Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100) : 'no price'].join(' · ')).concat(r.paid > 0 ? [`paid ${money(r.paid)}, ${money(r.toPay)} to pay`] : [])).join('  ·  ')
-            : x.key === 'cash' && cash?.length
-            ? [toApprove.length ? `${toApprove.length} to approve · ${money(toApprove.reduce((t, r) => t + asked(r), 0))}` : null,
-               toPay.length ? `${toPay.length} to pay · ${money(toPay.reduce((t, r) => t + asked(r), 0))}` : null].filter(Boolean).join(' · ') : null;
-          const head = <>
-            <span className="nn-badge">{x.count}</span>
-            <span className="nn-text"><strong>{LABEL[x.key] ?? x.label.charAt(0).toUpperCase() + x.label.slice(1)}</strong>{summary && <span className="pl-help">{summary}</span>}</span>
-            {expandable ? (on ? <ChevronDown size={18} /> : <ChevronRight size={18} />) : <ChevronRight size={18} />}
-          </>;
-          return (
-            <div key={x.key} className={`nn-card${on ? ' is-open' : ''}`}>
-              {expandable
-                ? <button type="button" className="nn-head" aria-expanded={on} onClick={() => setOpenKey(on ? null : x.key)}>{head}</button>
-                : <Link to={x.to} className="nn-head">{head}</Link>}
-              {on && x.key === 'proofs' && <WaitingSlips inBranch={inBranch} onChanged={onChanged} />}
-              {on && x.key === 'orders' && <OrderList rows={orders} money={money} onPaid={() => { setReloadKey(k => k + 1); onChanged?.(); }} />}
-              {on && x.key === 'cash' && <CashList rows={cash} asked={asked} money={money} onPaid={() => { setReloadKey(k => k + 1); onChanged?.(); }} />}
-            </div>
-          );
+          const label = (LABEL[x.key] ?? x.label).toLowerCase();
+          const body = <><strong>{x.count}</strong><span>{label}</span></>;
+          return isOpenable(x)
+            ? <button key={x.key} type="button" className={`dd-need${shownKey === x.key ? ' is-open' : ''}`} aria-expanded={shownKey === x.key}
+                title={summaryOf(x)} onClick={() => setOpenKey(shownKey === x.key ? null : x.key)}>{body}</button>
+            : <Link key={x.key} to={x.to} className="dd-need" title={summaryOf(x)}>{body}</Link>;
         })}
       </div>
+      {shownKey && <div className="nn-open">
+        {shownKey === 'proofs' && <WaitingSlips inBranch={inBranch} onChanged={onChanged} />}
+        {shownKey === 'orders' && <OrderList rows={orders} money={money} onPaid={reloadAll} />}
+        {shownKey === 'cash' && <CashList rows={cash} asked={asked} money={money} onPaid={reloadAll} />}
+      </div>}
     </section>
   );
 }
