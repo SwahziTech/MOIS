@@ -200,6 +200,8 @@ export default function Sidebar() {
   }, [top]);
   // the Organization pages live under the person's icon in the top menu (2026-11-10, the user)
   const isOrg = sec => sec.items.some(i => i.to === '/settings' || i.to === '/users' || i.to === '/branches');
+  const ORG_ORDER = ['/branches', '/users', '/settings'];
+  const orgRank = i => { const k = ORG_ORDER.indexOf(i.to); return k < 0 ? 99 : k; };
   const [hover, setHover] = useState(null);
   const [userOpen, setUserOpen] = useState(false);
   // the top menu hides once you scroll into the work (frozen tabs and headers move up to the screen top) and comes
@@ -259,6 +261,7 @@ export default function Sidebar() {
   const sections = resolveMenu(NAV, layouts[role])
     .map(section => ({ ...section, items: section.items.filter(item => canSee(item, can)) }))
     .filter(section => section.items.length > 0);
+  const orgItems = sections.filter(isOrg).flatMap(sec => sec.items).sort((a, b) => orgRank(a) - orgRank(b));
   // a folded section opens on a click (and when one of its pages is open)
   const [unfolded, setUnfolded] = useState({});
   const isOpen = sec => !sec.folded || unfolded[sec.title] || sec.items.some(i => navActive(i, location));
@@ -290,12 +293,12 @@ export default function Sidebar() {
             {hover === 'user' && (
               <div className="tm-drop" role="menu">
                 <div className="tm-who"><strong>{fullName}</strong>{roleLabel && <span className="pl-help">{roleLabel}</span>}</div>
-                {sections.filter(isOrg).flatMap(sec => sec.items).map(item => (
+                {viewAsItem('tm-link')}
+                {orgItems.map(item => (
                   <Link key={item.to} role="menuitem" to={hrefOf(item, can)} className={`tm-link${navActive(item, location) ? ' active' : ''}`}>
                     <item.icon size={15} strokeWidth={1.8} /><span>{item.label}</span>
                   </Link>
                 ))}
-                {viewAsItem('tm-link')}
                 <button type="button" className="tm-link tm-signout" onClick={handleSignOut}><LogOut size={15} /><span>Sign out</span></button>
               </div>
             )}
@@ -404,14 +407,19 @@ export default function Sidebar() {
 
       {/* User footer */}
       <div className="sidebar-footer">
-        {userOpen && (sections.some(isOrg) || isPlatform) && (
+        {/* everything under the person's icon (2026-12-01, the user): View as…, Branches, Users, Settings, Sign out —
+            the footer stays one icon, so the menu above gets the room */}
+        {userOpen && (
           <div className="sb-user-menu" role="menu">
-            {sections.filter(isOrg).flatMap(sec => sec.items).map(item => (
+            {viewAsItem('sidebar-item')}
+            {orgItems.map(item => (
               <Link key={item.to} role="menuitem" to={hrefOf(item, can)} className={`sidebar-item${navActive(item, location) ? ' active' : ''}`}>
                 <item.icon size={16} strokeWidth={1.8} /><span>{item.label}</span>
               </Link>
             ))}
-            {viewAsItem('sidebar-item')}
+            <button id="sidebar-signout" type="button" role="menuitem" className="sidebar-item" onClick={handleSignOut}>
+              <LogOut size={16} strokeWidth={1.8} /><span>Sign out</span>
+            </button>
           </div>
         )}
         <div className="sidebar-user" role="button" tabIndex={0} title="Organization" aria-expanded={userOpen} onClick={() => setUserOpen(o => !o)} onKeyDown={e => { if (e.key === 'Enter') setUserOpen(o => !o); }}>
@@ -421,11 +429,8 @@ export default function Sidebar() {
             {roleLabel && <div className="sidebar-user-role truncate">{roleLabel}</div>}
           </div>
         </div>
-        {mayTop && !phone && <button type="button" className="sidebar-signout" title="Try the menu across the top (test)" onClick={() => setMode('top')}><PanelTop size={13} /><span>Top menu</span></button>}
-        <button id="sidebar-signout" type="button" className="sidebar-signout" onClick={handleSignOut}>
-          <LogOut size={13} />
-          <span>Sign out</span>
-        </button>
+        {/* only once the menu is opened out */}
+        {mayTop && !phone && <button type="button" className="sidebar-signout sidebar-topmenu" title="Use the menu across the top" onClick={() => setMode('top')}><PanelTop size={13} /><span>Top menu</span></button>}
       </div>
     </aside>
     {viewAsModal}

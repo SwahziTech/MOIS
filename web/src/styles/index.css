@@ -1711,6 +1711,7 @@ tr.row-short td { background: var(--bg-error); }
 .sidebar { width: var(--sidebar-width-sm); }
 .sidebar:hover, .sidebar:focus-within, .sidebar.is-open { width: var(--sidebar-width); box-shadow: 4px 0 24px rgba(0,0,0,0.18); }
 .sidebar:not(:hover):not(:focus-within):not(.is-open) :is(.sidebar-logo-text, .sidebar-section-label, .sidebar-item span, .sidebar-user-info, .sidebar-branch) { display: none; }
+.sidebar:not(:hover):not(:focus-within):not(.is-open) .sidebar-topmenu { display: none; }   /* Top menu: only once the menu is opened out (2026-12-01) */
 .sidebar:not(:hover):not(:focus-within):not(.is-open) .sidebar-logo { flex-direction: column; gap: 8px; padding-left: 8px; padding-right: 8px; }
 .sidebar:not(:hover):not(:focus-within):not(.is-open) .sidebar-logo-toggle { margin-left: 0; }
 .sidebar:not(:hover):not(:focus-within):not(.is-open) .sidebar-badge { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
