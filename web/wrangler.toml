@@ -1,6 +1,6 @@
 # Cloudflare (PRD 10.1 / 10.9, brought in 2026-11-11): the web app as static assets on Cloudflare
 # (Pages now runs on Workers), served from Cloudflare's CDN, plus the MOIS file service on R2
-# (worker/index.js, migration 117). Netlify stays the live address until the user switches.
+# (worker/index.js, migration 117). Since 2026-12-01 this is the live address; Netlify is retired.
 name = "mois"
 main = "worker/index.js"
 compatibility_date = "2026-11-01"

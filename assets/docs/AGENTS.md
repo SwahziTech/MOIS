@@ -28,7 +28,8 @@ the architecture.
 - Web: React + Supabase (Postgres, Auth, RLS, Realtime).
 - Cloudflare is scoped in (SwahziTech, 2026-11-11; build-plan "Cloudflare"): Pages
   hosting with its CDN, R2 for files (PRD 10.1, 10.9). Supabase Storage stays
-  until the R2 move is built; Netlify stays live until SwahziTech switches.
+  until the R2 move is built. Since 2026-12-01 the live address is Cloudflare
+  (mois.swahzitech.workers.dev); Netlify (moisv1.netlify.app) is retired (deploys paused, frozen at 23 Nov).
 - Do not introduce Flutter, Next.js, Firebase Cloud
   Messaging, or any billing provider unless a phase prompt explicitly scopes
   them in. Adding infrastructure "for later" without being asked is scope
