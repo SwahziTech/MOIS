@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useBranch } from '../../hooks/useBranch';
 import { formatAmount, formatMoney, formatMoneyShort, dateText, tableDate } from '../../lib/format';
 import { loadInventoryRefs, orgToday, qtyText } from '../../lib/inventory';
-import { cashWeekPeriod, loadDirectorBoard, loadStockBlock, periodsFor, periodSteps, grainOf, cardsFor, productionFor, trendFrom, historyFor, monthShort } from '../../lib/directorBoard';
+import { cashWeekPeriod, loadDirectorBoard, loadMoneyData, loadStockBlock, periodsFor, periodSteps, grainOf, cardsFor, productionFor, trendFrom, historyFor, monthShort } from '../../lib/directorBoard';
 import ErrorState from '../ErrorState';
 import { loadProofs } from '../sales/PaymentProofs';
 import NeedsNow from './NeedsNow';
@@ -48,6 +48,75 @@ function PeriodBar({ period, periods, periodKey, setPeriodKey, today }) {
     </div>
   );
 }
+/* The Sales and Expenditure cards (2026-12-02), shared by the Director view and the Overview tab */
+export function SplitCards({ c, change, period, short, open }) {
+  return (
+    <div className="dd-cards">
+      {/* 2026-12-02, the user: Sales = all recorded, split confirmed / not yet; Expenditure = the directors' money out,
+          split purchases (and expenses) / weekly cash / bills */}
+      <div className="dd-num dd-num-big dd-split">
+        <button type="button" className="dd-split-main" onClick={() => open('sales')}>
+          <span className="pl-label">Sales</span><strong>{short(c.sales)}</strong>
+          <span className="pl-help">{c.salesCount} sale{c.salesCount === 1 ? '' : 's'} recorded{change == null ? '' : ` · ${change >= 0 ? '+' : ''}${change}% vs ${period.compare.label}`}</span>
+        </button>
+        <div className="dd-split-parts">
+          <button type="button" onClick={() => open('sales')} title="Payments a director confirmed (slip checked)"><span>Confirmed</span><strong>{short(c.confirmed)}</strong></button>
+          <Link to="/approvals?tab=payments" title="Not paid yet, or the payment slip is not confirmed yet"><span>Not yet</span><strong className={c.sales - c.confirmed > 0.5 ? 'text-warning' : ''}>{short(Math.max(c.sales - c.confirmed, 0))}</strong></Link>
+        </div>
+      </div>
+      <div className="dd-num dd-num-big dd-split">
+        <button type="button" className="dd-split-main" onClick={() => open('paid')}>
+          <span className="pl-label">Expenditure</span><strong>{short(c.out.total)}</strong>
+          <span className="pl-help">paid out by the directors</span>
+        </button>
+        <div className="dd-split-parts">
+          <button type="button" onClick={() => open('purchases')} title="Suppliers and expenses the directors paid directly"><span>Purchases</span><strong>{short(c.out.purchases)}</strong></button>
+          <button type="button" onClick={() => open('cash')} title={c.hasRequests ? `${short(c.spent)} spent at the branches · ${short(c.left)} left` : 'Sent to the branches'}><span>Weekly cash</span><strong>{short(c.out.cash)}</strong></button>
+          <button type="button" onClick={() => open('paid')} title="Electricity, and Pay › Other: rent, internet, phone credit, licences…"><span>Bills</span><strong>{short(c.out.bills)}</strong></button>
+          {c.out.salaries > 0 && <button type="button" onClick={() => open('paid')}><span>Salaries</span><strong>{short(c.out.salaries)}</strong></button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/*
+ * The period bar and the Sales / Expenditure cards on their own (2026-12-02, the user: the Overview tab gets the
+ * director's period filter and cards — the branch and the directors need the same figures; each sees the branches
+ * they may). A card opens its report in place, with a way back. onPeriod tells the page the period chosen, so the
+ * rest of it can follow.
+ */
+export function MoneySummary({ onPeriod }) {
+  const { organization, can } = useAuth();
+  const { branchId, branches, inBranch } = useBranch();
+  const navigate = useNavigate();
+  const today = orgToday(organization?.timezone);
+  const short = v => formatMoneyShort(v, organization?.currency_code);
+  const full = v => formatMoney(Math.round(Number(v || 0)), organization?.currency_code);
+  const [periodKey, setPeriodKey] = useSessionPeriod('overview-money');
+  const periods = useMemo(() => periodsFor(today), [today]);
+  const [opened, setOpened] = useState(null);
+  const base = periods.find(p => p.key === periodKey) ?? periods.find(p => p.key === 'month');
+  const period = opened === 'cash' ? cashWeekPeriod(base, today) : base;
+  const [data, setData] = useState(undefined);   // undefined loading, null failed
+  const [refs, setRefs] = useState(null);
+  const load = () => { setData(undefined); loadMoneyData().then(setData).catch(e => { console.error(e); setData(null); }); };
+  useEffect(() => { load(); loadInventoryRefs().then(setRefs).catch(() => {}); }, [branchId, branches.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onPeriod?.(base); }, [base.from, base.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const bar = <PeriodBar period={period} periods={periods} periodKey={periodKey} setPeriodKey={setPeriodKey} today={today} />;
+  if (data === null) return <>{bar}<p className="pl-help">Couldn&apos;t load these figures.</p></>;
+  if (data === undefined) return <>{bar}<div className="dd-cards"><div className="dd-num dd-num-big"><span className="skeleton" /></div><div className="dd-num dd-num-big"><span className="skeleton" /></div></div></>;
+  const back = () => setOpened(null);
+  if (opened === 'paid') return <div className="dd"><ReportHead card="paid" period={period} onBack={back} go={navigate} /><PaidList /></div>;
+  if (opened === 'purchases') return <PurchasesReport data={data} inBranch={inBranch} full={full} currency={organization?.currency_code} canPay={can('finance.pay')} period={period} bar={bar} onBack={back} go={navigate} onPaid={load} />;
+  if (opened === 'sales') return refs ? <SalesReport data={data} refs={refs} inBranch={inBranch} short={short} full={full} period={period} bar={bar} onBack={back} go={navigate} /> : <span className="skeleton" />;
+  if (opened) return <CardHistory card={opened} data={data} inBranch={inBranch} today={today} short={short} full={full} period={period} periodKey={periodKey} bar={bar} onBack={back} go={navigate} />;
+  const c = cardsFor(data, period, inBranch);
+  const change = c.salesBefore > 0 ? Math.round((c.sales / c.salesBefore - 1) * 100) : null;
+  return <div className="dd">{bar}<SplitCards c={c} change={change} period={period} short={short} open={setOpened} /></div>;
+}
+
 const BY_HEAD = { day: 'Date', week: 'Week', month: 'Month' };
 const CARD = {
   sales: { title: 'Sales', to: '/sales?tab=book', page: 'Open Sales book' },
@@ -155,32 +224,7 @@ export default function DirectorBoard() {
       {bar}
 
       {c ? (
-        <div className="dd-cards">
-          {/* 2026-12-02, the user: Sales = all recorded, split confirmed / not yet; Expenditure = the directors' money out,
-              split purchases (and expenses) / weekly cash / bills */}
-          <div className="dd-num dd-num-big dd-split">
-            <button type="button" className="dd-split-main" onClick={() => open('sales')}>
-              <span className="pl-label">Sales</span><strong>{short(c.sales)}</strong>
-              <span className="pl-help">{c.salesCount} sale{c.salesCount === 1 ? '' : 's'} recorded{change == null ? '' : ` · ${change >= 0 ? '+' : ''}${change}% vs ${period.compare.label}`}</span>
-            </button>
-            <div className="dd-split-parts">
-              <button type="button" onClick={() => open('sales')} title="Payments a director confirmed (slip checked)"><span>Confirmed</span><strong>{short(c.confirmed)}</strong></button>
-              <Link to="/approvals?tab=payments" title="Not paid yet, or the payment slip is not confirmed yet"><span>Not yet</span><strong className={c.sales - c.confirmed > 0.5 ? 'text-warning' : ''}>{short(Math.max(c.sales - c.confirmed, 0))}</strong></Link>
-            </div>
-          </div>
-          <div className="dd-num dd-num-big dd-split">
-            <button type="button" className="dd-split-main" onClick={() => open('paid')}>
-              <span className="pl-label">Expenditure</span><strong>{short(c.out.total)}</strong>
-              <span className="pl-help">paid out by the directors</span>
-            </button>
-            <div className="dd-split-parts">
-              <button type="button" onClick={() => open('purchases')} title="Suppliers and expenses the directors paid directly"><span>Purchases</span><strong>{short(c.out.purchases)}</strong></button>
-              <button type="button" onClick={() => open('cash')} title={c.hasRequests ? `${short(c.spent)} spent at the branches · ${short(c.left)} left` : 'Sent to the branches'}><span>Weekly cash</span><strong>{short(c.out.cash)}</strong></button>
-              <button type="button" onClick={() => open('paid')} title="Electricity, and Pay › Other: rent, internet, phone credit, licences…"><span>Bills</span><strong>{short(c.out.bills)}</strong></button>
-              {c.out.salaries > 0 && <button type="button" onClick={() => open('paid')}><span>Salaries</span><strong>{short(c.out.salaries)}</strong></button>}
-            </div>
-          </div>
-        </div>
+        <SplitCards c={c} change={change} period={period} short={short} open={open} />
       ) : unavailable}
 
       <div className="dd-two">

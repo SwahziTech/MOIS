@@ -8,7 +8,7 @@ import { loadFlagBranches } from '../lib/flagBranch';
 import { formatAmount, formatMoneyShort, dateText, tableDate } from '../lib/format';
 import { orgToday, loadInventoryRefs } from '../lib/inventory';
 import { loadProduction, loadSales, loadMaterialUse } from '../lib/reports';
-import { loadCuring, loadOpenOrders, loadLowStock, loadRecentSales, loadWaiting, loadSpending } from '../lib/dashboard';
+import { loadCuring, loadOpenOrders, loadLowStock, loadRecentSales, loadWaiting } from '../lib/dashboard';
 import PageShell from '../components/PageShell';
 import { useUrlTab, Embedded } from '../lib/urlTab';
 import Staff from './Staff';
@@ -19,7 +19,7 @@ import Stock from './Stock';
 import { PageTabs } from '../components/ListControls';
 import MeterReadingsTask from '../components/dashboard/MeterReadingsTask';
 import { ProofReminder } from '../components/sales/PaymentProofs';
-import DirectorBoard from '../components/dashboard/DirectorBoard';
+import DirectorBoard, { MoneySummary } from '../components/dashboard/DirectorBoard';
 import { primaryRole } from '../lib/menu';
 import { DASHBOARD_TABS, defaultTabsFor } from '../lib/dashboardTabs';
 
@@ -58,8 +58,6 @@ const STAGE = { order: 'Order', invoice: 'Invoice' };
  * counts). The month to date at the chosen branch; today's meter readings
  * stay at the top for those who take them.
  */
-const SPEND_KIND = { purchase: 'Suppliers', expense: 'Expenses', wages: 'Wages', statutory: 'PAYE · NSSF · WCF · SDL' };
-
 export default function Dashboard() {
   const { userRoles } = useAuth();
   const role = primaryRole(userRoles);
@@ -108,19 +106,22 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
   const [loaded, setLoaded] = useState(null);   // { tab, value }
   const [error, setError] = useState('');
   const reqRef = useRef(0);
-  const from = `${today.slice(0, 7)}-01`;
+  // the Overview follows the period chosen on its bar (2026-12-02, the user: the director's period filter for everyone)
+  const [ovPeriod, setOvPeriod] = useState(null);
+  const from = ovPeriod?.from ?? `${today.slice(0, 7)}-01`;
+  const to = ovPeriod?.to ?? today;
 
   useEffect(() => { loadInventoryRefs().then(setRefs).catch(() => setError('Failed to load dashboard data.')); }, []);
   useEffect(() => {
     if (!refs || shown === 'setup' || shown === 'director' || realPage) return;
     const req = ++reqRef.current; const forTab = shown;
     setError(''); setLoaded(null);
-    const args = { from, to: today, today, inBranch, branchId, refs, branches };
+    const args = { from, to, today, inBranch, branchId, refs, branches };
     const jobs = {
       overview: async () => {
-        const [sales, prod, spending, curing, low, waiting, orders] = await Promise.all([
-          loadSales(args), loadProduction(args), loadSpending(args), loadCuring(args), loadLowStock(args), loadWaiting(args), loadOpenOrders(args)]);
-        return { sales, prod, spending, curing, low, waiting, orders };
+        const [sales, prod, curing, low, waiting, orders] = await Promise.all([
+          loadSales(args), loadProduction(args), loadCuring(args), loadLowStock(args), loadWaiting(args), loadOpenOrders(args)]);
+        return { sales, prod, curing, low, waiting, orders };
       },
       production: async () => {
         const [prod, curing, orders, mats] = await Promise.all([loadProduction(args), loadCuring(args), loadOpenOrders(args), loadMaterialUse(args).catch(() => [])]);
@@ -140,7 +141,7 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
       : jobs[forTab];
     run().then(value => { if (req === reqRef.current) setLoaded({ tab: forTab, value }); })
       .catch(e => { console.error(e); if (req === reqRef.current) setError('Failed to load dashboard data.'); });
-  }, [shown, refs, branchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, refs, branchId, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
   const d = loaded?.tab === shown ? loaded.value : null;
 
   const card = (label, figure, note, to, title) => {
@@ -166,14 +167,8 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
 
   const overviewEl = () => (
         <>
-          <div className="mm-stats">{!d ? wait : <>
-            {card('Sales', short(d.sales.total), `${d.sales.docs} orders & invoices`, `/reports?tab=sales&from=${from}&to=${today}`)}
-            {card('Received', short(d.sales.received), 'payments this month', '/sales')}
-            {/* money out, all kinds; production by cement bags used (2026-12-01, the user) */}
-            {card('Expenditure', d.spending ? short(d.spending.total) : '—', 'money out this month', '/cash-flow?tab=monthly',
-              d.spending ? Object.entries(d.spending.byKind).map(([k, v]) => `${SPEND_KIND[k] || k}: ${formatAmount(Math.round(v))}`).join('\n') || 'Nothing paid out yet' : undefined)}
-            {card('Production', `${formatAmount(bagsOf(d.prod))} bags`, `cement used · ${formatAmount(pcsOf(d.prod))} pcs`, '/production/ledger')}
-          </>}</div>
+          {/* the director's period bar and Sales / Expenditure cards (2026-12-02, the user) */}
+          <MoneySummary onPeriod={setOvPeriod} />
           <div className="card db-list">
             <div className="card-header"><h2 className="card-title">Needs attention</h2></div>
             <div className="card-body">
@@ -187,13 +182,13 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
   const productionEl = () => (
         <>
           <div className="mm-stats">{!d ? wait : <>
-            {card('Cast this month', `${formatAmount(pcsOf(d.prod))} pcs`, `${d.prod.batches} batches`, '/production/ledger')}
+            {card('Cast', `${formatAmount(pcsOf(d.prod))} pcs`, `${d.prod.batches} batches`, '/production/ledger')}
             {card('Cement', `${formatAmount(bagsOf(d.prod))} bags`, `wastani ${bagsOf(d.prod) ? n1(d.prod.rows.reduce((t, r) => t + r.pieces + r.leftovers, 0) / bagsOf(d.prod)) : '—'} a bag`, '/production/ledger')}
             {card('Curing now', `${formatAmount(d.curing.pieces)} pcs`, `${d.curing.ready.length} batch${d.curing.ready.length === 1 ? '' : 'es'} ready to release`, '/production')}
             {(() => { const rel = d.prod.rows.reduce((t, r) => t + r.released, 0); const rej = d.prod.rows.reduce((t, r) => t + r.rejected, 0);
               return card('Rejected', formatAmount(rej), rel ? `${n1((rej / rel) * 100)}% of released` : 'nothing released', '/production?tab=done'); })()}
             {card('Open orders', d.orders.rows.length, `${d.orders.dueSoon} due within 7 days`, '/production')}
-            {card('Over the recipe', d.mats.filter(m => m.diffPct != null && m.diffPct > 5).length, 'materials > 5% above', `/reports?tab=materials&from=${from}&to=${today}`)}
+            {card('Over the recipe', d.mats.filter(m => m.diffPct != null && m.diffPct > 5).length, 'materials > 5% above', `/reports?tab=materials&from=${from}&to=${to}`)}
           </>}</div>
           <div className="db-two">
             <div className="card"><div className="card-header"><h2 className="card-title">Ready to release</h2></div><div className="table-container">
@@ -219,8 +214,8 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
           <div className="mm-stats">{!d ? wait : <>
             {card('Products in stock', branchId ? d.low.inStock : '—', branchId ? 'with stock at the branch' : 'choose a branch', '/stock')}
             {card('Below reorder', branchId ? d.low.rows.length : '—', branchId ? 'products to make' : 'choose a branch', '/stock')}
-            {card('Materials used', short(d.mats.reduce((t, m) => t + m.cost, 0)), 'this month, at cost', `/reports?tab=materials&from=${from}&to=${today}`)}
-            {card('Over the recipe', d.mats.filter(m => m.diffPct != null && m.diffPct > 5).length, 'materials > 5% above', `/reports?tab=materials&from=${from}&to=${today}`)}
+            {card('Materials used', short(d.mats.reduce((t, m) => t + m.cost, 0)), 'at cost', `/reports?tab=materials&from=${from}&to=${to}`)}
+            {card('Over the recipe', d.mats.filter(m => m.diffPct != null && m.diffPct > 5).length, 'materials > 5% above', `/reports?tab=materials&from=${from}&to=${to}`)}
           </>}</div>
           <div className="db-two">
             <div className="card"><div className="card-header"><h2 className="card-title">Below reorder level</h2></div><div className="table-container">
