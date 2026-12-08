@@ -260,7 +260,7 @@ export default function Staff() {
             <dt>Kind</dt><dd>{viewing.kind ? KIND[viewing.kind] : 'Not set'}</dd>
             <dt>Job</dt><dd>{viewing.job_title || '—'}</dd>
             <dt>Pay</dt><dd>{payText(viewing) || 'Not set'}, paid {CYCLE[cycleOf(viewing)].toLowerCase()}</dd>
-            <dt>Statutory deductions</dt><dd>{(viewing.statutory ?? viewing.kind === 'employed') ? 'NSSF, PAYE (employer: NSSF, WCF, SDL)' : 'None'}{viewing.statutory == null ? ' — as for their kind' : ''}</dd>
+            <dt>Statutory deductions</dt><dd>{viewing.kind === 'employed' && (viewing.statutory ?? true) ? 'NSSF, PAYE (employer: NSSF, WCF, SDL)' : 'None'}{viewing.kind !== 'employed' ? ' — casuals carry none' : viewing.statutory == null ? ' — as for employed staff' : ''}</dd>
             <dt>In product cost</dt><dd>{viewing.in_production_cost ? 'Yes' : 'No — a running cost'}</dd>
             <dt>Phone</dt><dd>{viewing.phone || '—'}</dd>
             <dt>NSSF no.</dt><dd>{viewing.nssf_no || '—'}</dd>
@@ -307,7 +307,7 @@ function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, 
       pay_basis: f.pay_basis || null, pay_rate: num(f.pay_rate), pay_cycle: f.pay_cycle || null,
       in_production_cost: f.in_production_cost, started_on: f.started_on || null, left_on: f.status === 'left' ? f.left_on : null,
       notes: f.notes.trim() || null, status: f.status, nssf_no: f.nssf_no.trim() || null,
-      ...(f.statutory !== '' || person?.statutory != null ? { statutory: f.statutory === '' ? null : f.statutory === 'yes' } : {}),
+      ...(f.kind !== 'employed' ? (person?.statutory != null ? { statutory: null } : {}) : f.statutory !== '' || person?.statutory != null ? { statutory: f.statutory === '' ? null : f.statutory === 'yes' } : {}),
     };
     setBusy(true);
     const { error: err } = person
@@ -350,11 +350,12 @@ function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, 
           <label className="pe-field"><span>NSSF no.</span><input className="form-input" value={f.nssf_no} onChange={e => set({ nssf_no: e.target.value })} /></label>
           <label className="pe-field"><span>Started</span><input type="date" className="form-input" value={f.started_on} onChange={e => set({ started_on: e.target.value })} /></label>
         </div>
-        <label className="pe-field"><span>Statutory deductions (NSSF, PAYE; employer WCF, SDL)</span>
+        {/* casuals carry no statutory items (154, 2026-12-08) — the choice is for employed staff only */}
+        {f.kind === 'employed' && <label className="pe-field"><span>Statutory deductions (NSSF, PAYE; employer WCF, SDL)</span>
           <select className="form-input" value={f.statutory} onChange={e => set({ statutory: e.target.value })}>
             <option value="">{f.kind === 'employed' ? 'Yes' : 'No'} — as for {f.kind === 'employed' ? 'employed staff' : 'casuals'} (usual)</option>
             <option value="yes">Yes</option><option value="no">No</option>
-          </select></label>
+          </select></label>}
         <label className="text-sm flex items-center gap-8"><input type="checkbox" checked={f.in_production_cost} onChange={e => set({ in_production_cost: e.target.checked })} /> Their pay is part of product cost (untick for office/running staff)</label>
         <label className="pe-field"><span>Notes</span><input className="form-input" value={f.notes} onChange={e => set({ notes: e.target.value })} /></label>
         {person && (

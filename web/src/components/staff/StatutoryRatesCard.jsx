@@ -8,9 +8,9 @@ import { orgToday } from '../../lib/inventory';
 
 export const RATE_NAME = { paye: 'PAYE', nssf_employee: 'NSSF — employee', nssf_employer: 'NSSF — employer', wcf: 'WCF', sdl: 'SDL' };
 const RATE_HELP = {
-  paye: 'Income tax taken from pay, by monthly bands, on pay after the employee NSSF.',
-  nssf_employee: 'Taken from the employee’s gross pay.',
-  nssf_employer: 'Paid by the employer on top of gross pay.',
+  paye: 'Income tax by the TRA monthly bands on (salary − employee NSSF) — the same as tra.go.tz/calculators/paye.',
+  nssf_employee: 'Taken from the employee’s monthly salary.',
+  nssf_employer: 'Paid by the employer on top of the monthly salary.',
   wcf: 'Workers Compensation Fund — paid by the employer.',
   sdl: 'Skills Development Levy — paid by the employer, only from a number of employees.',
 };
@@ -27,6 +27,8 @@ export default function StatutoryRatesCard() {
   const { organization, can } = useAuth();
   const canSet = can('payroll.rates');
   const [rates, setRates] = useState(null);
+  // the employee NSSF share now in force (newest first), shown in the formula line
+  const nssfPct = Number((rates || []).find(r => r.code === 'nssf_employee')?.rate ?? 10);
   const [editing, setEditing] = useState(null);   // a rate row, or { code } for a new one
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +63,7 @@ export default function StatutoryRatesCard() {
       </div>
       <div className="card-body" style={{ paddingTop: 6 }}>
         <p className="text-xs text-muted mb-8">
+          <strong>Employees:</strong> NSSF = {nssfPct}% of the monthly salary (the employer adds its own share) · PAYE = TRA bands on (salary − NSSF). <strong>Casuals:</strong> no NSSF, PAYE, WCF or SDL.<br />
           Filled with the usual published figures — <strong>check each with TRA, NSSF and WCF</strong>, then confirm. A pay sheet can’t be approved while a rate it uses isn’t confirmed.
           {canSet ? ' A changed rate needs confirming again.' : ' The Technical admin or a director sets and confirms them.'}
         </p>
@@ -77,7 +80,7 @@ export default function StatutoryRatesCard() {
                     <td><strong>{RATE_NAME[r.code]}</strong><div className="pl-help">{RATE_HELP[r.code]}</div></td>
                     <td>{tableDate(r.effective_from)}</td>
                     <td>{r.code === 'paye' ? <span className="text-sm">{bandsText(r.bands)}</span>
-                      : <><strong>{Number(r.rate)}%</strong>{r.code === 'sdl' && <div className="pl-help">from {r.min_employees ?? 0} employees · casuals {r.count_casuals ? 'count' : 'don’t count'}</div>}</>}</td>
+                      : <><strong>{Number(r.rate)}%</strong>{r.code === 'sdl' && <div className="pl-help">from {r.min_employees ?? 0} employees</div>}</>}</td>
                     <td>{r.verified_at ? <span className="badge badge-success" title={`Confirmed ${tableDate(r.verified_at)}`}><ShieldCheck size={12} /> Confirmed</span>
                       : <span className="badge badge-warning">To verify</span>}</td>
                     <td className="pl-help" style={{ maxWidth: 260 }}>{r.notes}</td>
@@ -130,7 +133,7 @@ function RateForm({ rate, today, busy, onCancel, onSave }) {
         {f.code !== 'paye' && <label className="pe-field"><span>Percent of gross pay</span><input className="form-input" inputMode="decimal" value={f.rate} onChange={e => set({ rate: e.target.value })} /></label>}
         {f.code === 'sdl' && <label className="pe-field"><span>From how many employees</span><input className="form-input" inputMode="numeric" value={f.min_employees} onChange={e => set({ min_employees: e.target.value })} /></label>}
       </div>
-      {f.code === 'sdl' && <label className="text-sm flex items-center gap-8"><input type="checkbox" checked={f.count_casuals} onChange={e => set({ count_casuals: e.target.checked })} /> Casual labourers count as employees (and their pay carries SDL) — ask TRA</label>}
+
       {f.code === 'paye' && (
         <div className="sr-bands">
           <span className="pl-help">Percent taxed above each amount.</span>
