@@ -280,6 +280,10 @@ export default function Staff() {
             {viewing.status !== 'active' && <><dt>Left</dt><dd>{viewing.left_on || 'yes'}</dd></>}
             {viewing.notes && <><dt>Notes</dt><dd>{viewing.notes}</dd></>}
           </dl>
+          {/* the same month at a glance as on the form (155, 2026-12-09) — employees on a salary only */}
+          {viewing.kind === 'employed' && (viewing.pay_basis || 'monthly') === 'monthly' && Number(viewing.pay_rate) > 0 && (
+            <div style={{ margin: '12px 0' }}><TakeHomeBox salary={Number(viewing.pay_rate)} statutory={viewing.statutory !== false} personId={viewing.id} /></div>
+          )}
           <OvertimePanel person={viewing} today={today} canRecord={!!viewing.branch_id && canAt('payroll.record', viewing.branch_id)} onChanged={loadAtt} />
         </Modal>
       )}
