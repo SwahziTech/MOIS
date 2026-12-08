@@ -693,7 +693,9 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
   // An earlier date is a correction (033/036): it needs stock-correction
   // rights at the store; non-admins' backdated purchases go to approval
   // a purchase coming later touches no stock: any date up to today, no approval
-  const canBackdate = !!wh && (canAt('inventory.adjust', wh.branch_id, wh.id) || arrival === 'later');
+  // 153 (2026-12-08): anyone who records purchases may date it earlier; the branch manager approves it (their own is recorded at once)
+  const canBackdate = !!wh;
+  const selfApproves = !!wh && canAt('inventory.adjust', wh.branch_id, wh.id);
   const backdated = isNew && date < today && arrival !== 'later';
   const needsApproval = backdated && !canManage('inventory.adjust');
   const usable = m => m.status === 'active' && (!m.branch_id || m.branch_id === (wh?.branch_id ?? branchId));
@@ -836,7 +838,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
     return (
       <Modal title="Record goods + purchase" onClose={onSaved}
         footer={<button type="button" className="btn btn-primary" onClick={onSaved}>Done</button>}>
-        <p className="text-sm">Sent for an admin's approval. The goods and the purchase are recorded, dated {dateText(date)}, once it is approved — follow it under <strong>Approvals</strong>.</p>
+        <p className="text-sm">{selfApproves ? <>Recorded, dated {dateText(date)}.</> : <>Sent to the branch manager for approval. The goods and the purchase are recorded, dated {dateText(date)}, once it is approved — follow it under <strong>Approvals</strong>.</>}</p>
       </Modal>
     );
   }
@@ -869,7 +871,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
         {error && <span className="modal-footer-error" role="alert">{error}</span>}
         <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
         <button type="submit" form="purchase-form" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy}>
-          {mode === 'edit' ? 'Save changes' : needsApproval ? 'Submit for approval' : 'Record purchase'}
+          {mode === 'edit' ? 'Save changes' : needsApproval && !selfApproves ? 'Submit for approval' : 'Record purchase'}
         </button>
       </>}>
       <form id="purchase-form" className="modal-form" onSubmit={save}>
@@ -896,8 +898,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
                   onChange={e => setDate(e.target.value)} />
                 <span className="form-hint">
                   {later ? 'Nothing goes into stock now — record each delivery when it comes.'
-                    : !canBackdate ? 'Today only — earlier dates need stock-adjustment permission (ask the branch manager).'
-                    : needsApproval ? 'Earlier date: this goes to an admin for approval and is recorded once approved.'
+                    : needsApproval && !selfApproves ? 'Earlier date: the branch manager approves it, then it is recorded.'
                     : date < today ? 'Earlier date: recorded as of then.' : 'Today, or an earlier date if the goods came before.'}
                 </span>
               </div>

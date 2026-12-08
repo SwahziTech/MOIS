@@ -596,7 +596,8 @@ export function OrdersPanel({ refs, branchId, inBranch, fromRequest, onUsedReque
   const fullyIn = po => (po.lines || []).every(lineIn);
   const stateOf = po => (po.status !== 'open' ? po.status : fullyIn(po) ? 'received' : (po.lines || []).some(l => (l.kind === 'expense' ? paidFor[l.id] != null : (got[l.id] ?? 0) > 0)) ? 'part' : 'open');
   const hasGoodsToCome = po => (po.lines || []).some(l => l.kind !== 'expense' && !lineIn(l));
-  const canMake = !!branchId && canAt('procurement.order', branchId);
+  // a new order with no request is the branch manager's (153, chain of command): a secretary orders from an approved request
+  const canMake = !!branchId && canAt('procurement.approve', branchId);
   const valueOf = po => (po.lines || []).reduce((t, l) => t + (l.kind === 'expense' ? Number(l.amount || 0) : l.unit_price != null ? Number(l.unit_price) * Number(l.quantity) : 0), 0);
   const open = here.filter(p => p.status === 'open');
   return (

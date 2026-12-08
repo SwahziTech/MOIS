@@ -56,6 +56,9 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
   // Corrections and backdated entries by non-admins go to the Approvals queue
   const needsApproval = !canManage('inventory.adjust') && (isCorrective(type, date, today)
     || (type === 'count' && !!wh && !canAt('inventory.adjust', wh.branch_id, wh.id)));
+  // 153: the branch manager's own goes the same way but is approved at once
+  const selfApproves = !!wh && canAt('inventory.adjust', wh.branch_id, wh.id);
+  const needsOK = needsApproval && !selfApproves;
 
   const itemList = useMemo(() => Object.values(items).filter(i => i.status === 'active'), [items]);
   // Only what the chosen store's branch uses: shared materials and its own
@@ -248,7 +251,7 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
     return (
       <Modal title={def.noun} onClose={onPosted}
         footer={<button type="button" className="btn btn-primary" onClick={onPosted}>Done</button>}>
-        <p className="text-sm">Sent for approval — see <strong>Approvals</strong>.</p>
+        <p className="text-sm">{selfApproves ? 'Recorded.' : <>Sent for approval — see <strong>Approvals</strong>.</>}</p>
       </Modal>
     );
   }
@@ -266,7 +269,7 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
       </> : <>
         <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
         <button type="submit" form="movement-form" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy || !allowed.length}>
-          {needsApproval ? 'Submit for approval' : `Post ${def.noun.toLowerCase()}`}
+          {needsOK ? 'Submit for approval' : `Post ${def.noun.toLowerCase()}`}
         </button>
       </>}>
       {repeats && (
@@ -277,8 +280,8 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
         <p className="text-sm text-muted">{def.help} Posted movements can't be edited — a mistake is undone with a reversal.</p>
         {prefill?.banner && <div className="alert alert-info" role="note">{prefill.banner}</div>}
         {error && !repeats && <div className="alert alert-error" role="alert">{error}</div>}
-        {needsApproval && allowed.length > 0 && (
-          <div className="alert alert-info" role="note">{date < today ? 'Backdated entries' : type === 'count' ? "Count differences" : 'Corrections'} need an admin's approval: this is sent to the Approvals queue and changes stock once approved.</div>
+        {needsOK && allowed.length > 0 && (
+          <div className="alert alert-info" role="note">{date < today ? 'Backdated entries' : type === 'count' ? "Count differences" : 'Corrections'} need the branch manager's approval: this is sent to the Approvals queue and changes stock once approved.</div>
         )}
         {!allowed.length ? (
           <p className="text-sm">You don't have permission for this at any store.</p>

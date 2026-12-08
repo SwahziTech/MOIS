@@ -35,7 +35,9 @@ const STATUS_BADGE = { pending: 'badge-warning', approved: 'badge-success', reje
  * fits, it stays waiting with the reason.
  */
 export default function Approvals() {
-  const { session, canManage } = useAuth();
+  const { session, canManage, canAt } = useAuth();
+  // 153 (2026-12-08): prices and colour rules stay company-wide; the rest the branch manager decides at their branch
+  const mayDecide = r => (KIND[r.kind]?.perm === 'products.manage' ? canManage('products.manage') : canAt(KIND[r.kind]?.perm ?? 'inventory.adjust', r.branch_id, null));
   const { inBranch, branchId } = useBranch();
   const [rows,    setRows]    = useState([]);
   const [people,  setPeople]  = useState({});
@@ -117,10 +119,10 @@ export default function Approvals() {
                 : shown.length === 0 ? (
                   <tr><td colSpan={5}>
                     <EmptyState icon={CheckSquare} title={tab === 'pending' ? 'Nothing waiting' : 'Nothing settled yet'}
-                      description={tab === 'pending' ? 'Price changes and stock corrections from branch managers appear here until an admin approves them.' : ''} />
+                      description={tab === 'pending' ? 'Back-dated entries and corrections from the branch appear here until the branch manager approves them; prices and colour rules go to a director.' : ''} />
                   </td></tr>
                 ) : shown.map(r => {
-                  const canDecide = canManage(KIND[r.kind]?.perm);
+                  const canDecide = mayDecide(r);
                   const mine = r.requested_by === session?.user?.id;
                   return (
                     <tr key={r.id} className="clickable-row" onClick={() => openRequest(r)} title="Open to review">
@@ -173,7 +175,7 @@ export default function Approvals() {
         if (!r) return null;
         return (
           <RequestDetail request={r} kindLabel={KIND[r.kind]?.label ?? r.kind} branchName={branches[r.branch_id]} askedBy={people[r.requested_by]} refs={refs}
-            canDecide={canManage(KIND[r.kind]?.perm)} mine={r.requested_by === session?.user?.id} busy={busy === r.id} error={rowError[r.id]}
+            canDecide={mayDecide(r)} mine={r.requested_by === session?.user?.id} busy={busy === r.id} error={rowError[r.id]}
             note={notes[r.id] ?? ''} onNote={v => setNotes(n => ({ ...n, [r.id]: v }))}
             onDecide={approve => decide(r, approve)} onWithdraw={() => withdraw(r)} onClose={() => setOpen(null)} />
         );

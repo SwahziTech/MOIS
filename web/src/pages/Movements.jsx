@@ -191,6 +191,9 @@ function MovementDetail({ movement: m, refs, whById, people, original, reversal,
   const canReverse = m.movement_type !== 'reversal' && !reversal && canAt('inventory.adjust', m.branch_id, m.warehouse_id);
   // A reversal is a correction: non-admins send it for approval (migration 033)
   const reverseNeedsApproval = !canManage('inventory.adjust');
+  // 153: the branch manager's own reversal is approved at once
+  const reverseSelf = canAt('inventory.adjust', m.branch_id, m.warehouse_id);
+  const reverseNeedsOK = reverseNeedsApproval && !reverseSelf;
   const [requested, setRequested] = useState(false);
   const unit = id => refs.unitById[id]?.symbol ?? '';
   // one line an item (2026-11-21, the user): its two sides as an allocation, from → to, each store's balance after
@@ -265,13 +268,13 @@ function MovementDetail({ movement: m, refs, whById, people, original, reversal,
         </div>
         {canReverse && (
           requested ? (
-            <div className="alert alert-info" role="status">Reversal sent for approval.</div>
+            <div className="alert alert-info" role="status">{reverseSelf ? 'Reversed.' : 'Reversal sent for approval.'}</div>
           ) : confirm ? (
             <div className="confirm-box">
-              <p className="text-sm">Reversing posts the exact opposite of this movement. Both stay on record.{reverseNeedsApproval ? " A reversal needs an admin's approval: it is sent to the Approvals queue." : ''}</p>
+              <p className="text-sm">Reversing posts the exact opposite of this movement. Both stay on record.{reverseNeedsOK ? " A reversal needs the branch manager's approval: it is sent to the Approvals queue." : ''}</p>
               <input className="form-input" placeholder="Reason, e.g. entered twice" aria-label="Reason for reversal" value={reason} onChange={e => setReason(e.target.value)} />
               <div className="flex gap-8">
-                <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={reverse}>{reverseNeedsApproval ? 'Submit reversal for approval' : 'Reverse movement'}</button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={reverse}>{reverseNeedsOK ? 'Submit reversal for approval' : 'Reverse movement'}</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirm(false)}>Keep it</button>
               </div>
             </div>

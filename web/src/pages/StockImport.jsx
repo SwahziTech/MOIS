@@ -424,14 +424,16 @@ export default function StockImport() {
     // Opening balances are corrections: non-admins send the import for an
     // admin's approval, which posts it exactly as prepared (migration 033)
     if (!canManage('inventory.adjust')) {
-      const { error: err } = await supabase.rpc('request_change', {
+      const { data: reqId, error: err } = await supabase.rpc('request_change', {
         p_kind: 'stock_import', p_branch_id: null,
         p_payload: { batch: { placeholders: Object.values(placeholders), movements, decisions }, draft_id: draftId || null },
         p_summary: `${kind === 'count' ? 'Stock count' : 'Opening stock'} import${fileName ? ` "${fileName}"` : ''}: ${ready.length} lines at ${warehouseLabel(warehouses.find(w => w.id === warehouseId))}, dated ${dateText(date)}`,
       });
       setBusy(false);
       if (err) { setError(dbErrorMessage(err, "We couldn't send the import for approval. Nothing was recorded.")); return; }
-      setResult({ submitted: true, lines: ready.length, movements: 0, decisions: 0 });
+      // 153: the branch manager's own import is approved at once
+      const { data: st } = reqId ? await supabase.from('pending_changes').select('status').eq('id', reqId).maybeSingle() : { data: null };
+      setResult({ submitted: true, approved: st?.status === 'approved', lines: ready.length, movements: 0, decisions: 0 });
       setStep('done');
       return;
     }
@@ -464,7 +466,7 @@ export default function StockImport() {
       {step === 'done' ? (
         <div className="card"><div className="card-body flex flex-col gap-12">
           {result.submitted ? (
-            <p className="flex items-center gap-8"><CheckCircle2 size={18} className="text-success" /> Sent {result.lines} opening-balance lines for an admin's approval. Stock is recorded once approved — follow it under Approvals.</p>
+            <p className="flex items-center gap-8"><CheckCircle2 size={18} className="text-success" /> {result.approved ? <>Recorded {result.lines} opening-balance lines.</> : <>Sent {result.lines} opening-balance lines for the branch manager's approval. Stock is recorded once approved — follow it under Approvals.</>}</p>
           ) : (
             <p className="flex items-center gap-8"><CheckCircle2 size={18} className="text-success" /> Posted {result.lines} opening-balance lines in {result.movements} movement{result.movements === 1 ? '' : 's'}.</p>
           )}

@@ -63,7 +63,7 @@ function sheetSums(rows) {
   const rs = sheetRows(sheetParts(rows));
   return { opening: num(rs[0].cash_in), sent: num(rs[1].cash_in) ?? 0, spent: rs[rs.length - 2].cash_out, closing: rs[rs.length - 1].cash_in };
 }
-const STATUS = { draft: ['Draft', 'badge-neutral'], with_directors: ['With directors', 'badge-warning'], approved: ['Approved', 'badge-info'], rejected: ['Turned down', 'badge-error'], paid: ['Paid', 'badge-success'], cancelled: ['Cancelled', 'badge-neutral'] };
+const STATUS = { draft: ['Draft', 'badge-neutral'], with_directors: ['Posted', 'badge-warning'], approved: ['Approved', 'badge-info'], rejected: ['Turned down', 'badge-error'], paid: ['Paid', 'badge-success'], cancelled: ['Cancelled', 'badge-neutral'] };
 const asked = r => (r.lines || []).reduce((t, l) => t + Number(l.amount), 0);
 const approvedOf = r => (r.lines || []).reduce((t, l) => t + Number(l.approved_amount ?? l.amount), 0);
 
@@ -258,7 +258,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
         <>
           <div className="mm-stats">
             <div className="mm-stat"><span className="pl-label">This week</span><strong>{thisWeek ? money(approvedOf(thisWeek)) : '—'}</strong><span className="pl-help">{thisWeek ? `${STATUS[thisWeek.status][0]} · week ending ${dateText(thisWeek.week_ending)}` : 'no request yet'}</span></div>
-            <div className="mm-stat"><span className="pl-label">With directors</span><strong className={here.some(r => r.status === 'with_directors') ? 'text-warning' : ''}>{here.filter(r => r.status === 'with_directors').length}</strong><span className="pl-help">waiting for approval</span></div>
+            <div className="mm-stat"><span className="pl-label">Posted</span><strong className={here.some(r => r.status === 'with_directors') ? 'text-warning' : ''}>{here.filter(r => r.status === 'with_directors').length}</strong><span className="pl-help">waiting for approval</span></div>
             <div className="mm-stat"><span className="pl-label">Last week's balance</span><strong>{lastClosed ? money(lastClosed.closing) : '—'}</strong><span className="pl-help">{lastClosed ? `spent ${formatMoneyShort(lastClosed.spent, organization?.currency_code)}` : 'from the first request on'}</span></div>
           </div>
           <div><PeriodSelect period={period} today={today} extra={[['all', 'All time']]} range={[cp.from, cp.to]} note={cpNote} /></div>

@@ -1839,7 +1839,7 @@ function CorrectModal({ sale, refs, accounts, money, today, per, direct, onClose
 
   if (sent) return (
     <Modal title={`Correction of #${sale.sale_no}`} onClose={onDone} footer={<button type="button" className="btn btn-primary" onClick={onDone}>Done</button>}>
-      <p className="text-sm">Sent for approval — the sale changes once an admin approves it under <strong>Approvals</strong>.</p>
+      <p className="text-sm">Sent for approval — the sale changes once it is approved under <strong>Approvals</strong>.</p>
     </Modal>
   );
   return (

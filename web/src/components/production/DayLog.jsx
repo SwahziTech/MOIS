@@ -420,6 +420,8 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
 
   // An earlier date is a stock correction: someone who isn't an org admin sends the day for approval (044)
   const viaApproval = date < today && !canManage('inventory.adjust');
+  // 153 (2026-12-08): the branch manager's own earlier date needs no approval — recorded at once (through the same path)
+  const needsOK = viaApproval && !canAt('inventory.adjust', branchId, null);
 
   async function saveDay() {
     setError('');
@@ -438,9 +440,9 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
     setStaged([]);
     try { localStorage.removeItem(key); } catch { /* ignore */ }
     loadStock();
-    if (viaApproval) {
+    if (needsOK) {
       window.dispatchEvent(new Event('mois:approvals-changed'));
-      setSentNote(`Sent for approval — ${dateText(date)}'s batches are recorded once an admin approves (Approvals).`);
+      setSentNote(`Sent for approval — ${dateText(date)}'s batches are recorded once the branch manager approves (Approvals).`);
       return;
     }
     loadOrders();
@@ -782,21 +784,21 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
           <span className="day-list-totals" />
           {error && <span className="text-sm text-error" role="alert">{error}</span>}
           {sentNote && <span className="text-sm text-success" role="status">{sentNote}</span>}
-          {viaApproval && staged.length > 0 && <span className="pl-help">An earlier date needs an admin's approval.</span>}
+          {needsOK && staged.length > 0 && <span className="pl-help">An earlier date needs the branch manager's approval.</span>}
           {editingId && <span className="pl-help">Finish or cancel the edit to save.</span>}
           <button type="button" className="btn btn-primary" disabled={busy || staged.length === 0 || !!editingId} onClick={openConfirm}>
-            {viaApproval ? 'Submit for approval' : 'Save all'} · {staged.length} batch{staged.length === 1 ? '' : 'es'}
+            {needsOK ? 'Submit for approval' : 'Save all'} · {staged.length} batch{staged.length === 1 ? '' : 'es'}
           </button>
         </div>
       </section>
 
       {confirming && (
-        <Modal title={viaApproval ? 'Submit this production for approval?' : 'Confirm daily production'} onClose={() => setConfirming(false)} size="xl"
+        <Modal title={needsOK ? 'Submit this production for approval?' : 'Confirm daily production'} onClose={() => setConfirming(false)} size="xl"
           footer={<>
             {error && <span className="modal-footer-error" role="alert">{error}</span>}
             <button type="button" className="btn btn-outline" onClick={() => setConfirming(false)}>Back to edit</button>
             <button type="button" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={saveDay}>
-              {already.length ? (viaApproval ? 'Submit anyway' : 'Save anyway') : viaApproval ? 'Submit for approval' : 'Confirm & save'}
+              {already.length ? (needsOK ? 'Submit anyway' : 'Save anyway') : needsOK ? 'Submit for approval' : 'Confirm & save'}
             </button>
           </>}>
           {already.length > 0 && (
