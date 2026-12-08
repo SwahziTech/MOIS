@@ -1,5 +1,5 @@
 import { holidayOn } from '../lib/holidays';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { shortRange } from '../lib/periods';
 import { StepBar } from '../components/PeriodBar';
 import { weekRange, weekLabel } from '../lib/periods';
@@ -198,7 +198,9 @@ export default function Staff() {
     const wdMonth = monthWorkDays(mStart);
     let wdSoFar = 0; for (let d = mStart; d <= periodTo && d.slice(0, 7) === mStart.slice(0, 7); d = addDays(d, 1)) if (!isRest(d) && !holidayOn(d)) wdSoFar++;
     const attended = daysIn(st.id, mStart, periodTo);
-    const missed = Math.max(wdSoFar - attended, 0);
+    // missed = the days marked ✕ (156, 2026-12-09); empty boxes are not yet marked either way
+    const missed = Object.entries(att).filter(([k, v]) => v === 0 && k.startsWith(st.id + '|') && k.slice(-10) >= mStart && k.slice(-10) <= periodTo && !isRest(k.slice(-10))).length;
+    const unmarked = Math.max(wdSoFar - attended - missed, 0);
     const perDay = m.takeHome / wdMonth;
     const lines = monthLines.filter(l => l.staff_id === st.id);
     const sum = k => lines.reduce((t, l) => t + Number(l[k] || 0), 0);
@@ -208,7 +210,7 @@ export default function Staff() {
     const other = deductions + recovered;
     const earned = attended * perDay + overtime + additions - other;
     const adv = lines.find(l => l.part === 'advance'), bal = lines.find(l => l.part !== 'advance');
-    return { m, wdMonth, wdSoFar, attended, missed, perDay, missedAmt, deductions, recovered, additions, overtime, other, off: missedAmt + other, earned, adv, bal };
+    return { m, wdMonth, wdSoFar, attended, missed, unmarked, perDay, missedAmt, deductions, recovered, additions, overtime, other, off: missedAmt + other, earned, adv, bal };
   };
   const noPay = working.filter(s => s.pay_rate == null).length;
   const noKind = working.filter(s => !s.kind).length;
@@ -287,7 +289,7 @@ export default function Staff() {
                   if (!b || b.off <= 0.5) return <div className="st-ded" />;
                   return <button type="button" className="st-ded st-ded-on" onClick={e => { e.stopPropagation(); setBreakdown(s); }} onDoubleClick={e => e.stopPropagation()} title="How it sums up">
                     <strong>− {money(Math.round(b.off))}</strong>
-                    <span className="pl-help">{[b.missed > 0 && `${b.missed} day${b.missed === 1 ? '' : 's'} missed`, b.other > 0 && 'deductions'].filter(Boolean).join(' · ')}</span>
+                    <span className="pl-help">{[b.missed > 0 && `${b.missed} day${b.missed === 1 ? '' : 's'} absent`, b.other > 0 && 'deductions'].filter(Boolean).join(' · ')}</span>
                   </button>;
                 })()}
                 <div className="st-att" onDoubleClick={e => e.stopPropagation()}>
@@ -355,7 +357,8 @@ function MonthBreakdown({ person, b, money, month, onClose }) {
         {r('Take-home a month', money(b.m.takeHome), 'th-strong')}
         {r('A day', money(Math.round(b.perDay)), '', `take-home ÷ ${b.wdMonth} working days`)}
         {r('Days attended', `${b.attended} of ${b.wdSoFar}`, '', b.wdSoFar < b.wdMonth ? 'working days so far' : 'working days')}
-        {b.missed > 0 && r(`Missed days (${b.missed} × ${money(Math.round(b.perDay))})`, neg(b.missedAmt))}
+        {b.missed > 0 && r(`Absent ✕ (${b.missed} × ${money(Math.round(b.perDay))})`, neg(b.missedAmt))}
+        {b.unmarked > 0 && r('Not marked yet', `${b.unmarked} day${b.unmarked === 1 ? '' : 's'}`, '', 'not paid until marked ✓')}
         {b.deductions > 0 && r('Other deductions', neg(b.deductions), '', 'on the pay sheet')}
         {b.recovered > 0 && r('Advance / loan taken back', neg(b.recovered))}
         {b.additions > 0 && r('Extras', '+ ' + money(Math.round(b.additions)))}
@@ -549,6 +552,7 @@ function AttendanceWeek({ staff, branchId, today, canRecord, restDay, defaultMod
   const [marks, setMarks] = useState(null);       // `${staff_id}|${date}` → day_fraction
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const days = mode === 'month' ? monthDays : weekDays;
   const sunday = weekDays[6];
@@ -563,14 +567,30 @@ function AttendanceWeek({ staff, branchId, today, canRecord, restDay, defaultMod
   }
   useEffect(() => { load(); }, [first, last]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // fraction: 1 / 0.5 worked, 0 clear, 'absent' an X (156, 2026-12-09)
   async function mark(staffId, date, fraction) {
     setBusy(`${staffId}|${date}`); setError('');
-    const { error: err } = await supabase.rpc('set_attendance', { p: { staff_id: staffId, work_date: date, day_fraction: fraction } });
+    const absent = fraction === 'absent';
+    const { error: err } = await supabase.rpc('set_attendance', { p: { staff_id: staffId, work_date: date, day_fraction: absent ? 0 : fraction, ...(absent ? { absent: true } : {}) } });
     setBusy('');
     if (err) { setError(dbErrorMessage(err)); return; }
-    setMarks(m => { const n = { ...m }; if (fraction) n[`${staffId}|${date}`] = fraction; else delete n[`${staffId}|${date}`]; return n; });
+    setMarks(m => { const n = { ...m }; if (absent) n[`${staffId}|${date}`] = 0; else if (fraction) n[`${staffId}|${date}`] = fraction; else delete n[`${staffId}|${date}`]; return n; });
   }
+  // click: blank → ✓ → ½ → blank (an X goes to ✓); double-click or hold: X, or clear an X
   const next = v => (v === 1 ? 0.5 : v === 0.5 ? 0 : 1);
+  const clickTimer = useRef(null); const holdTimer = useRef(null); const held = useRef(false);
+  const onCell = (sid, d, v) => { clearTimeout(clickTimer.current); clickTimer.current = setTimeout(() => mark(sid, d, next(v)), 230); };
+  const onCellX = (sid, d, v) => { clearTimeout(clickTimer.current); mark(sid, d, v === 0 ? 0 : 'absent'); };
+  const holdStart = (sid, d, v) => { held.current = false; clearTimeout(holdTimer.current); holdTimer.current = setTimeout(() => { held.current = true; onCellX(sid, d, v); }, 550); };
+  const holdEnd = () => clearTimeout(holdTimer.current);
+  // a month that has ended: its empty working days marked X at once (156)
+  async function markMonthAbsent() {
+    setError(''); setBusy('month');
+    const { data: n, error: err } = await supabase.rpc('mark_month_absent', { p_branch: branchId, p_month: days[0], p_kind: staff.some(x => x.kind === 'employed') ? 'employed' : 'casual' });
+    setBusy('');
+    if (err) { setError(dbErrorMessage(err)); return; }
+    setNote(`${n} empty day${n === 1 ? '' : 's'} marked X.`); load();
+  }
 
   // who worked on a day, from that day's batches (the people ticked on each, 087)
   async function fillFromProduction(date) {
@@ -591,7 +611,13 @@ function AttendanceWeek({ staff, branchId, today, canRecord, restDay, defaultMod
   return (
     <>
       {wm.bar}
-      <p className="pl-help" style={{ margin: '0 0 8px' }}>{canRecord ? 'Click a day: ✓ full day → ½ half day → empty.' : branchId ? 'You can see attendance here.' : 'Choose a branch to mark attendance.'}</p>
+      <div className="flex items-center gap-8" style={{ margin: '0 0 8px', flexWrap: 'wrap' }}>
+        <p className="pl-help" style={{ margin: 0, flex: 1 }}>{canRecord ? 'Click a day: ✓ full → ½ half → empty. Double-click (or hold on a phone): ✕ absent.' : branchId ? 'You can see attendance here.' : 'Choose a branch to mark attendance.'}</p>
+        {/* a month that has ended: its empty working days → ✕ (156, 2026-12-09) */}
+        {canRecord && mode === 'month' && last < today && !onePerson && <button type="button" className={`btn btn-outline btn-sm${busy === 'month' ? ' btn-loading' : ''}`} disabled={!!busy || marks === null}
+          title="Every empty working day of this month (Sundays and public holidays left out) becomes ✕ absent" onClick={markMonthAbsent}>Mark empty days ✕</button>}
+      </div>
+      {note && <div className="alert alert-success" role="status">{note}</div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {onePerson && <p className="pl-help" style={{ marginBottom: 8 }}>Only {onePerson.full_name}. <Link to={`/staff?tab=${params.get('tab')}`}>Show everyone</Link></p>}
       <div className="card"><div className="table-container">
@@ -610,8 +636,10 @@ function AttendanceWeek({ staff, branchId, today, canRecord, restDay, defaultMod
                   const v = marks?.[`${s.id}|${d}`]; const k = `${s.id}|${d}`;
                   return (
                     <td key={d} className={`at-cell${isRest(d) || holidayOn(d) ? ' is-rest-col' : ''}`}>
-                      <button type="button" className={`at-mark${v === 1 ? ' is-full' : v === 0.5 ? ' is-half' : ''}`} disabled={!canRecord || d > today || busy === k || marks === null}
-                        onClick={() => mark(s.id, d, next(v))} aria-label={`${s.full_name} ${d}`}>{v === 1 ? '✓' : v === 0.5 ? '½' : ''}</button>
+                      <button type="button" className={`at-mark${v === 1 ? ' is-full' : v === 0.5 ? ' is-half' : v === 0 ? ' is-absent' : ''}`} disabled={!canRecord || d > today || busy === k || marks === null}
+                        onClick={() => { if (held.current) { held.current = false; return; } onCell(s.id, d, v); }} onDoubleClick={() => onCellX(s.id, d, v)}
+                        onTouchStart={() => holdStart(s.id, d, v)} onTouchEnd={holdEnd} onTouchMove={holdEnd} onContextMenu={e => e.preventDefault()}
+                        title="Click: worked ✓ / half ½ · double-click or hold: absent X" aria-label={`${s.full_name} ${d}`}>{v === 1 ? '✓' : v === 0.5 ? '½' : v === 0 ? '✕' : ''}</button>
                     </td>
                   );
                 })}
