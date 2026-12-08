@@ -19,5 +19,9 @@ if (Test-Path $file) {
   Write-Host "No .env.cli here - using the computer-wide sign-in." -ForegroundColor Yellow
 }
 if ($args.Count -eq 0) { Write-Host 'Usage: .\scripts\cli.ps1 <command> [args]'; exit 1 }
+# the command, then its own arguments, passed on one by one (2026-12-08: an @(...) expression passed none)
+$cmd  = $args[0]
+$rest = @()
+if ($args.Count -gt 1) { $rest = $args[1..($args.Count - 1)] }
 Push-Location $root
-try { & $args[0] @($args | Select-Object -Skip 1); exit $LASTEXITCODE } finally { Pop-Location }
+try { & $cmd @rest; exit $LASTEXITCODE } finally { Pop-Location }
