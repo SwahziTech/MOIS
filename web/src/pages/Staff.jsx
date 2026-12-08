@@ -12,7 +12,8 @@ import { useUrlTab } from '../lib/urlTab';
 import { useAuth } from '../hooks/useAuth';
 import { primaryRole } from '../lib/menu';
 import { useBranch } from '../hooks/useBranch';
-import { formatMoney, formatAmount, formatMoneyShort, dateText } from '../lib/format';
+import { formatMoney, formatAmount, formatMoneyShort, dateText, tableDate } from '../lib/format';
+import { employeeMonth } from '../lib/pay';
 import { orgToday } from '../lib/inventory';
 import { dbErrorMessage } from '../lib/masterData';
 import PageShell from '../components/PageShell';
@@ -106,6 +107,15 @@ export default function Staff() {
   const [restDay, setRestDay] = useState(0);          // no normal work: ticked, it is overtime (102). 0 = Sunday
   const [overtime, setOvertime] = useState([]);       // { staff_id, work_date, amount } in the days on screen
   const isRest = d => new Date(`${d}T00:00:00Z`).getUTCDay() === restDay;
+  // employees earn from the take-home (155): NSSF % and the PAYE bands in force
+  const [payCfg, setPayCfg] = useState({ nssfPct: 10, bands: [] });
+  useEffect(() => {
+    supabase.from('statutory_rates').select('code, rate, bands, effective_from').eq('status', 'active').in('code', ['nssf_employee', 'paye']).order('effective_from', { ascending: false })
+      .then(({ data }) => { const rows = data || []; setPayCfg({ nssfPct: Number(rows.find(x => x.code === 'nssf_employee')?.rate ?? 10), bands: rows.find(x => x.code === 'paye')?.bands ?? [] }); });
+  }, []);
+  // a month's working days: its days less the rest day and public holidays (as pay sheets count them, 155)
+  const monthWorkDays = from => { const y = Number(from.slice(0, 4)), m = Number(from.slice(5, 7)); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); let n = 0;
+    for (let i = 1; i <= last; i++) { const d = `${from.slice(0, 7)}-${String(i).padStart(2, '0')}`; if (!isRest(d) && !holidayOn(d)) n++; } return Math.max(n, 1); };
   useEffect(() => {
     supabase.from('payroll_settings').select('*').maybeSingle()
       .then(({ data }) => {
@@ -167,7 +177,9 @@ export default function Staff() {
   const working = inTab.filter(s => s.status === 'active');
   const payTotal = working.reduce((t, s) => t + Number(s.pay_rate || 0), 0);
   // earned in the period by attendance: everyone on this tab, also anyone who has since left
-  const earnedBy = s => daysIn(s.id, periodFrom, periodTo) * Number(s.pay_rate || 0) / (basisOf(s) === 'daily' ? 1 : workDays) + overtimeIn(s.id, periodFrom, periodTo);
+  // casuals: days × the day's rate; employees: days × take-home ÷ the month's working days (155) — plus overtime
+  const earnedBy = s => daysIn(s.id, periodFrom, periodTo) * (basisOf(s) === 'daily' ? Number(s.pay_rate || 0)
+    : employeeMonth(s.pay_rate, { ...payCfg, statutory: s.kind === 'employed' && s.statutory !== false }).takeHome / monthWorkDays(periodFrom)) + overtimeIn(s.id, periodFrom, periodTo);
   const earnedTotal = inTab.reduce((t, s) => t + earnedBy(s), 0);
   const noPay = working.filter(s => s.pay_rate == null).length;
   const noKind = working.filter(s => !s.kind).length;
@@ -284,6 +296,47 @@ export default function Staff() {
   );
 }
 
+/* NSSF, PAYE and the take-home for a salary, and how this month's two payments stand (155) */
+const PAY_STATE = { draft: ['Prepared', 'badge-neutral'], approved: ['Approved', 'badge-info'], paid: ['Paid', 'badge-success'] };
+function TakeHomeBox({ salary, statutory, personId }) {
+  const { organization } = useAuth();
+  const money = v => formatMoney(Math.round(Number(v || 0)), organization?.currency_code);
+  const [cfg, setCfg] = useState(null);
+  const [lines, setLines] = useState([]);
+  const today = orgToday(organization?.timezone);
+  const month = today.slice(0, 7);
+  useEffect(() => {
+    Promise.all([
+      supabase.from('statutory_rates').select('code, rate, bands, effective_from').eq('status', 'active').in('code', ['nssf_employee', 'paye']).lte('effective_from', today).order('effective_from', { ascending: false }),
+      supabase.from('payroll_settings').select('first_half_pct').maybeSingle(),
+    ]).then(([r, p]) => {
+      const rows = r.data || [];
+      setCfg({ nssfPct: Number(rows.find(x => x.code === 'nssf_employee')?.rate ?? 10), bands: rows.find(x => x.code === 'paye')?.bands ?? [], firstPct: Number(p.data?.first_half_pct ?? 50) });
+    });
+    if (personId) supabase.from('pay_sheet_lines').select('part, amount, sheet:pay_sheets!inner(status, period_start, paid_on)').eq('staff_id', personId)
+      .gte('sheet.period_start', month + '-01').neq('sheet.status', 'void').then(({ data }) => setLines(data || []));
+  }, [personId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cfg) return null;
+  const m = employeeMonth(salary, { ...cfg, statutory });
+  const stateOf = part => {
+    const l = lines.find(x => (part === 'advance' ? x.part === 'advance' : x.part !== 'advance'));
+    if (!l) return <span className="badge badge-warning">Due</span>;
+    const [label, cls] = PAY_STATE[l.sheet.status] ?? [l.sheet.status, 'badge-neutral'];
+    return <span className={`badge ${cls}`}>{label}{l.sheet.paid_on ? ` ${tableDate(l.sheet.paid_on)}` : ''}</span>;
+  };
+  const row = (label, v, extra = null, strong = false) => <div className="th-row"><span>{label}</span>{extra}<strong className={strong ? '' : 'th-plain'}>{v}</strong></div>;
+  return (
+    <div className="th-box" aria-label="This month's pay">
+      {row('NSSF', '− ' + money(m.nssf))}
+      {row('PAYE', '− ' + money(m.paye))}
+      {row('Take-home a month', money(m.takeHome), null, true)}
+      {row(`Mid-month (${cfg.firstPct}% of salary)`, money(m.advance), personId ? stateOf('advance') : null)}
+      {row('Remaining at month end', money(m.remaining), personId ? stateOf('balance') : null)}
+      <p className="pl-help">Month end: remaining − missed days × take-home ÷ the month's working days − deductions + extras and overtime.</p>
+    </div>
+  );
+}
+
 function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, onSaved }) {
   const [f, setF] = useState({
     full_name: person?.full_name ?? '', phone: person?.phone ?? '', kind: person?.kind ?? newKind ?? '', job_title: person?.job_title ?? '',
@@ -345,9 +398,13 @@ function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, 
               {Object.entries(CYCLE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select></label>
         </div>
+        {/* an employee's month at a glance (155, 2026-12-09) — casuals carry none of it */}
+        {f.kind === 'employed' && (f.pay_basis || 'monthly') === 'monthly' && num(f.pay_rate) > 0 && (
+          <TakeHomeBox salary={num(f.pay_rate)} statutory={f.statutory !== 'no'} personId={person?.id} />
+        )}
         <div className="form-row">
           <label className="pe-field"><span>Phone</span><input className="form-input" inputMode="tel" value={f.phone} onChange={e => set({ phone: e.target.value })} /></label>
-          <label className="pe-field"><span>NSSF no.</span><input className="form-input" value={f.nssf_no} onChange={e => set({ nssf_no: e.target.value })} /></label>
+          {f.kind !== 'casual' && <label className="pe-field"><span>NSSF no.</span><input className="form-input" value={f.nssf_no} onChange={e => set({ nssf_no: e.target.value })} /></label>}
           <label className="pe-field"><span>Started</span><input type="date" className="form-input" value={f.started_on} onChange={e => set({ started_on: e.target.value })} /></label>
         </div>
         {/* casuals carry no statutory items (154, 2026-12-08) — the choice is for employed staff only */}

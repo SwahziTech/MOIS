@@ -3423,3 +3423,11 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .nn-label .nn-what { display: block; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nn-sum { flex: 0 0 auto; }
 .nn-label { flex: 1 1 auto; }
+
+/* an employee's month on the staff form (155): NSSF, PAYE, take-home, the two payments and their status */
+.th-box { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.th-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
+.th-row > span:first-child { flex: 1; color: var(--text-secondary); }
+.th-row strong { font-variant-numeric: tabular-nums; }
+.th-row .th-plain { font-weight: 500; }
+.th-box .pl-help { margin: 4px 0 0; }
