@@ -65,7 +65,11 @@ export default function PageShell({ title, subtitle, description, primaryAction,
       const tabs = main.querySelector('.page-tabs.is-page, .page-group');
       if (!hdr || !tabs || hdr.contains(tabs) || getComputedStyle(hdr).display === 'none' || window.innerWidth < 760) { main.classList.remove('hdr-on-tabs'); if (tabs) tabs.style.paddingRight = ''; return; }
       main.classList.add('hdr-on-tabs');
+      // measured where the tabs normally sit — while they are frozen at the screen top (scrolled), their offset is the
+      // frozen one, and the buttons were left floating mid-page (2026-12-09)
+      const was = tabs.style.position; tabs.style.position = 'static';
       let top = 0; for (let el = tabs; el && el !== main; el = el.offsetParent) top += el.offsetTop;
+      tabs.style.position = was;
       hdr.style.top = `${Math.max(0, top + (tabs.offsetHeight - hdr.offsetHeight) / 2)}px`;
       tabs.style.paddingRight = `${hdr.offsetWidth + 16}px`;
     };
