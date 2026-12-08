@@ -133,6 +133,16 @@ export default function Staff() {
   const periodFrom = wmNow.from;
   const periodTo = wmNow.to > today ? today : wmNow.to;
   const periodLabel = wmNow.label;
+  // employees in a month view: this month's pay sheet lines — deductions, recoveries, additions and how each payment stands (2026-12-09)
+  const [monthLines, setMonthLines] = useState([]);
+  const [breakdown, setBreakdown] = useState(null);   // an employee whose month is being explained
+  useEffect(() => {
+    if (isCasualTab || wmNow.isWeek) { setMonthLines([]); return; }
+    const mEnd = new Date(Date.UTC(Number(periodFrom.slice(0, 4)), Number(periodFrom.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    supabase.from('pay_sheet_lines').select('staff_id, part, deductions, advance_deductions, additions, amount, sheet:pay_sheets!inner(status, period_start, period_end, paid_on)')
+      .gte('sheet.period_start', periodFrom).lte('sheet.period_start', mEnd).neq('sheet.status', 'void')
+      .then(({ data }) => setMonthLines(data || []));
+  }, [periodFrom, isCasualTab, wmNow.isWeek]); // eslint-disable-line react-hooks/exhaustive-deps
   const periodWord = periodLabel === 'Week' ? 'that week' : periodLabel.toLowerCase();
   const attFrom = periodFrom;
   const canManage = !!branchId && canAt('staff.manage', branchId);
@@ -181,6 +191,25 @@ export default function Staff() {
   const earnedBy = s => daysIn(s.id, periodFrom, periodTo) * (basisOf(s) === 'daily' ? Number(s.pay_rate || 0)
     : employeeMonth(s.pay_rate, { ...payCfg, statutory: s.kind === 'employed' && s.statutory !== false }).takeHome / monthWorkDays(periodFrom)) + overtimeIn(s.id, periodFrom, periodTo);
   const earnedTotal = inTab.reduce((t, s) => t + earnedBy(s), 0);
+  // an employee's month, worked out (155): take-home, the working days so far, missed days at take-home ÷ working days, other deductions
+  const monthBreakOf = st => {
+    const m = employeeMonth(st.pay_rate, { ...payCfg, statutory: st.kind === 'employed' && st.statutory !== false });
+    const mStart = periodFrom.slice(0, 7) + '-01';
+    const wdMonth = monthWorkDays(mStart);
+    let wdSoFar = 0; for (let d = mStart; d <= periodTo && d.slice(0, 7) === mStart.slice(0, 7); d = addDays(d, 1)) if (!isRest(d) && !holidayOn(d)) wdSoFar++;
+    const attended = daysIn(st.id, mStart, periodTo);
+    const missed = Math.max(wdSoFar - attended, 0);
+    const perDay = m.takeHome / wdMonth;
+    const lines = monthLines.filter(l => l.staff_id === st.id);
+    const sum = k => lines.reduce((t, l) => t + Number(l[k] || 0), 0);
+    const deductions = sum('deductions'), recovered = sum('advance_deductions'), additions = sum('additions');
+    const overtime = overtimeIn(st.id, mStart, periodTo);
+    const missedAmt = missed * perDay;
+    const other = deductions + recovered;
+    const earned = attended * perDay + overtime + additions - other;
+    const adv = lines.find(l => l.part === 'advance'), bal = lines.find(l => l.part !== 'advance');
+    return { m, wdMonth, wdSoFar, attended, missed, perDay, missedAmt, deductions, recovered, additions, overtime, other, off: missedAmt + other, earned, adv, bal };
+  };
   const noPay = working.filter(s => s.pay_rate == null).length;
   const noKind = working.filter(s => !s.kind).length;
   const inCost = working.filter(s => s.in_production_cost).length;
@@ -238,9 +267,10 @@ export default function Staff() {
                     // earned in the period: casuals days × day rate; employed days × salary ÷ working days, at today's rate
                     const daily = basisOf(s) === 'daily';
                     const days = daysIn(s.id, periodFrom, periodTo);
-                    const due = earnedBy(s);
+                    // employees in a month: the same 'earned so far' as the working-out (deductions and extras included)
+                    const due = !daily && !isCasualTab && !wmNow.isWeek && Number(s.pay_rate) > 0 ? monthBreakOf(s).earned : earnedBy(s);
                     return <>
-                      <strong title={daily ? 'Days × day rate, plus overtime' : `Days × salary ÷ ${workDays} working days, plus overtime. What was actually paid is on Payroll.`}>{money(Math.round(due))}</strong>
+                      <strong title={daily ? 'Days × day rate, plus overtime' : 'Days × take-home ÷ the month’s working days, less deductions, plus extras and overtime. What was actually paid is on Payroll.'}>{money(Math.round(due))}</strong>
                       <span className="sk-sub">{days} day{days === 1 ? '' : 's'} {periodWord}{overtimeIn(s.id, periodFrom, periodTo) > 0 ? ` · overtime ${money(Math.round(overtimeIn(s.id, periodFrom, periodTo)))}` : ''}</span>
                       <span className="sk-sub">{money(s.pay_rate)} {daily ? 'a day' : 'a month'}</span>
                     </>;
@@ -251,6 +281,15 @@ export default function Staff() {
                   <span className="pl-help">paid {CYCLE[cycleOf(s)].toLowerCase()}</span>
                   {s.status !== 'active' && <span className="pl-help">left{s.left_on ? ` ${dateText(s.left_on)}` : ''}</span>}
                 </div>
+                {(() => {
+                  // deducted apart from NSSF / PAYE: missed days and other deductions (2026-12-09, the user) — click for the working-out
+                  const b = !isCasualTab && !wmNow.isWeek && basisOf(s) !== 'daily' && Number(s.pay_rate) > 0 ? monthBreakOf(s) : null;
+                  if (!b || b.off <= 0.5) return <div className="st-ded" />;
+                  return <button type="button" className="st-ded st-ded-on" onClick={e => { e.stopPropagation(); setBreakdown(s); }} onDoubleClick={e => e.stopPropagation()} title="How it sums up">
+                    <strong>− {money(Math.round(b.off))}</strong>
+                    <span className="pl-help">{[b.missed > 0 && `${b.missed} day${b.missed === 1 ? '' : 's'} missed`, b.other > 0 && 'deductions'].filter(Boolean).join(' · ')}</span>
+                  </button>;
+                })()}
                 <div className="st-att" onDoubleClick={e => e.stopPropagation()}>
                   <span className="pl-help st-att-sum">{daysIn(s.id, periodFrom, periodTo)} days {periodWord}</span>
                   <Link className="btn btn-outline btn-sm st-att-link" onClick={e => e.stopPropagation()}
@@ -264,6 +303,7 @@ export default function Staff() {
         <AttendanceWeek key={tab} defaultMode={tab === 'attendance' ? 'month' : 'week'} restDay={restDay} staff={here.filter(s => s.status === 'active' && (tab === 'attendance' ? s.kind === 'employed' : s.kind !== 'employed'))} branchId={branchId} today={today} canRecord={canRecord} />
       )}
 
+      {breakdown && <MonthBreakdown person={breakdown} b={monthBreakOf(breakdown)} money={money} month={periodLabel} onClose={() => setBreakdown(null)} />}
       {viewing && (
         <Modal title={viewing.full_name} onClose={() => setViewing(null)}
           footer={<>{canManage && <button type="button" className="btn btn-outline" onClick={() => { setEditing(viewing); setViewing(null); }}>Edit</button>}
@@ -297,6 +337,35 @@ export default function Staff() {
       {editing && <StaffModal person={editing.id ? editing : null} kind={editing.id ? undefined : editing.kind} organizationId={organization?.id} branchId={editing.branch_id || branchId}
         onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await load(); }} />}
     </PageShell>
+  );
+}
+
+/* How an employee's month sums up (2026-12-09, the user): take-home, missed days, other deductions, additions */
+function MonthBreakdown({ person, b, money, month, onClose }) {
+  const r = (label, v, cls = '', note = null) => <div className={'th-row ' + cls}><span>{label}{note && <span className="pl-help"> · {note}</span>}</span><strong className="th-plain">{v}</strong></div>;
+  const neg = v => '− ' + money(Math.round(v));
+  const state = l => (l ? (PAY_STATE[l.sheet.status]?.[0] ?? l.sheet.status) + (l.sheet.paid_on ? ' ' + tableDate(l.sheet.paid_on) : '') : 'Due');
+  return (
+    <Modal title={person.full_name + ' · ' + month} onClose={onClose}
+      footer={<button type="button" className="btn btn-primary" onClick={onClose}>Close</button>}>
+      <div className="th-box">
+        {r('Salary', money(b.m.salary))}
+        {r('NSSF', neg(b.m.nssf))}
+        {r('PAYE', neg(b.m.paye))}
+        {r('Take-home a month', money(b.m.takeHome), 'th-strong')}
+        {r('A day', money(Math.round(b.perDay)), '', `take-home ÷ ${b.wdMonth} working days`)}
+        {r('Days attended', `${b.attended} of ${b.wdSoFar}`, '', b.wdSoFar < b.wdMonth ? 'working days so far' : 'working days')}
+        {b.missed > 0 && r(`Missed days (${b.missed} × ${money(Math.round(b.perDay))})`, neg(b.missedAmt))}
+        {b.deductions > 0 && r('Other deductions', neg(b.deductions), '', 'on the pay sheet')}
+        {b.recovered > 0 && r('Advance / loan taken back', neg(b.recovered))}
+        {b.additions > 0 && r('Extras', '+ ' + money(Math.round(b.additions)))}
+        {b.overtime > 0 && r('Overtime', '+ ' + money(Math.round(b.overtime)))}
+        {r('Earned so far', money(Math.round(b.earned)), 'th-strong', 'days attended × a day − deductions + extras')}
+        {r('Mid-month (' + Math.round(b.m.advance / b.m.salary * 100) + '% of salary)', money(b.m.advance), '', state(b.adv))}
+        {r('Month end', money(Math.round(Math.max(b.earned - b.m.advance, 0))), 'th-strong', state(b.bal))}
+      </div>
+      <p className="pl-help" style={{ marginTop: 8 }}>The pay sheet is the final figure; this is the working-out from attendance and the deductions recorded.</p>
+    </Modal>
   );
 }
 

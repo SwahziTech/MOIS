@@ -2307,7 +2307,7 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 .sr-bands { display: flex; flex-direction: column; gap: 6px; }
 
 /* staff card (2026-10-28): attendance takes the right half */
-.sk-card.st-card { grid-template-columns: minmax(120px, 1fr) minmax(160px, 1fr) minmax(0, 1fr) minmax(0, 3fr); }
+.sk-card.st-card { grid-template-columns: minmax(120px, 1fr) minmax(160px, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }   /* + the deduction column (2026-12-09) */
 .st-card .sk-total .sk-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-att { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .st-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -3431,3 +3431,9 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .th-row strong { font-variant-numeric: tabular-nums; }
 .th-row .th-plain { font-weight: 500; }
 .th-box .pl-help { margin: 4px 0 0; }
+/* the deduction line on an employee card (2026-12-09): missed days + other deductions, click for the working-out */
+.st-ded { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
+.st-ded-on { cursor: pointer; }
+.st-ded-on strong { color: var(--color-warning, #d97706); }
+.st-ded-on:hover strong { text-decoration: underline; }
+.th-row.th-strong strong, .th-row.th-strong > span:first-child { font-weight: 700; color: var(--text-primary); }
