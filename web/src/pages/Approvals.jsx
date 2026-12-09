@@ -25,6 +25,8 @@ const KIND = {
   stock_reversal: { label: 'Reversal',         perm: 'inventory.adjust' },
   stock_import:   { label: 'Opening stock',    perm: 'inventory.adjust' },
   purchase:       { label: 'Purchase (earlier date)', perm: 'inventory.adjust' },
+  purchase_edit:  { label: 'Purchase change', perm: 'inventory.adjust' },   // 158
+  expense_edit:   { label: 'Expense change',  perm: 'inventory.adjust' },
 };
 const STATUS_BADGE = { pending: 'badge-warning', approved: 'badge-success', rejected: 'badge-neutral', withdrawn: 'badge-neutral' };
 

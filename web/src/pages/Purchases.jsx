@@ -695,6 +695,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
     && Object.entries(fromOrder.left).some(([m, left]) => (newLines.filter(l => l.materialId === m).reduce((t, l) => t + (num(l.quantity) ?? 0), 0)) < left - 1e-9);
   const itemMode = mode === 'edit' && purchase?.items?.length > 0;   // a purchase coming later, opened
   const [submitted, setSubmitted] = useState(false);
+  const [editSent, setEditSent] = useState(false);   // a secretary's edit sent to the branch manager (158)
   const [voiding,   setVoiding]   = useState(false);
   const [deleting,  setDeleting]  = useState(false);
   const [voidReason, setVoidReason] = useState('');
@@ -769,9 +770,11 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
     setBusy(true);
     let res;
     if (mode === 'edit') {
-      res = await supabase.rpc('update_purchase', { p_id: purchase.id, p: { ...header, ...(itemMode
+      // 158: a BM / director edit applies; a secretary's waits for the branch manager
+      res = await supabase.rpc('edit_purchase', { p_id: purchase.id, p: { ...header, ...(itemMode
         ? { items: lines.map(l => ({ id: l.itemId, unit_price: l.price })) }
-        : { lines: lines.map(l => ({ transaction_id: l.txId, unit_price: l.price })) }) } });
+        : { lines: lines.map(l => ({ transaction_id: l.txId, unit_price: l.price })) }) }, p_summary: `Change purchase of ${dateText(purchase.purchase_date)}` });
+      if (!res.error && res.data?.queued) { setBusy(false); setEditSent(true); setSubmitted(true); return; }
     } else if (later) {
       // coming later (120): the purchase and its payment now; the goods are recorded as they arrive
       res = await supabase.rpc('record_purchase', { p: { ...header, coming_later: true, warehouse_id: warehouseId, purchase_date: date,
@@ -852,7 +855,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
     return (
       <Modal title="Record goods + purchase" onClose={onSaved}
         footer={<button type="button" className="btn btn-primary" onClick={onSaved}>Done</button>}>
-        <p className="text-sm">{selfApproves ? <>Recorded, dated {dateText(date)}.</> : <>Sent to the branch manager for approval. The goods and the purchase are recorded, dated {dateText(date)}, once it is approved — follow it under <strong>Approvals</strong>.</>}</p>
+        <p className="text-sm">{editSent ? <>Your change was sent to the branch manager. It applies once approved — follow it under <strong>Approvals</strong>.</> : selfApproves ? <>Recorded, dated {dateText(date)}.</> : <>Sent to the branch manager for approval. The goods and the purchase are recorded, dated {dateText(date)}, once it is approved — follow it under <strong>Approvals</strong>.</>}</p>
       </Modal>
     );
   }

@@ -58,7 +58,8 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
   const [error, setError] = useState('');
   // LUKU (072): an Electricity expense names its meter and units; it is recorded as the meter's token
   const [meters, setMeters] = useState([]);
-  const [meterId, setMeterId] = useState(prefill?.meter_id ?? '');   // a top-up started from a meter (2026-12-09)
+  const [meterId, setMeterId] = useState(prefill?.meter_id ?? '');
+  const [sent, setSent] = useState(false);   // a secretary's edit sent to the branch manager (158)   // a top-up started from a meter (2026-12-09)
   const [loadedTime, setLoadedTime] = useState(() => new Date().toTimeString().slice(0, 5));
   const [token, setToken] = useState(null);     // the token this expense came from
   // production overheads (076): the machine/line an expense is for; none = the whole branch
@@ -148,7 +149,9 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
     setBusy(true);
     const res = isNew
       ? await supabase.rpc('record_expense', { p })
-      : await supabase.rpc('update_expense', { p_id: expense.id, p });
+      // 158: a BM / director edit applies; a secretary's waits for the branch manager
+      : await supabase.rpc('edit_expense', { p_id: expense.id, p, p_summary: `Change expense: ${what.trim()} (${expense.expense_date})` });
+    if (!res.error && !isNew && res.data?.queued) { setBusy(false); setSent(true); return; }
     if (!res.error && isNew && prefill?.order_line_id && res.data) await supabase.rpc('link_expense_to_order_line', { p_expense: res.data, p_line: prefill.order_line_id });
     else if (!res.error && isNew && prefill?.request_line_id && res.data) await supabase.rpc('link_expense_to_request', { p_expense: res.data, p_line: prefill.request_line_id });
     if (!res.error && (isOverhead || expense?.machine_id) && (machineId || null) !== (expense?.machine_id ?? null)) {
@@ -173,6 +176,11 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
     onSaved();
   }
 
+  if (sent) return (
+    <Modal title="Expense" onClose={onSaved} footer={<button type="button" className="btn btn-primary" onClick={onSaved}>Done</button>}>
+      <p className="text-sm">Your change was sent to the branch manager. It applies once approved — follow it under <strong>Approvals</strong>.</p>
+    </Modal>
+  );
   return (
     <Modal title={isNew ? 'Record expense' : 'Expense'} onClose={onClose} size="lg"
       footer={<>
