@@ -17,6 +17,7 @@ import AlertsBell from './AlertsBell';
 import { primaryRole, resolveMenu } from '../lib/menu';
 import { ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop, Eye, Undo2 } from 'lucide-react';
 import { ViewAsModal } from './ViewAs';
+import { PHONE_MQ } from '../lib/device';
 
 /*
  * The sidebar, 2026-10-30: 9 sections of up to 3 pages (the agreed layout).
@@ -177,9 +178,9 @@ export default function Sidebar() {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [location.pathname, location.search]);
   // on a phone the menu slides in from a top bar (2026-10-30)
-  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_MQ).matches);
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 760px)');
+    const mq = window.matchMedia(PHONE_MQ);
     const on = e => setPhone(e.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);

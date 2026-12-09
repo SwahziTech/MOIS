@@ -1,3 +1,5 @@
+/* Phone or computer layout by DEVICE, not window width (2026-12-09, the user): a touch device (pointer: coarse —
+   phones, tablets) gets the phone layout; a computer with a mouse gets the computer layout at any window size. */
 /* ================================================================
    MOIS Design System — index.css
    Source of truth: assets/docs/UI_skill.md
@@ -1408,7 +1410,7 @@ a.stat-card:focus-visible {
   gap: 12px;
 }
 
-@media (max-width: 560px) {
+@media (pointer: coarse) and (max-width: 560px) {
   .form-row, .access-fields { grid-template-columns: 1fr; }
 }
 
@@ -1484,7 +1486,7 @@ a.stat-card:focus-visible {
 /* ----------------------------------------------------------------
    RESPONSIVE
 ---------------------------------------------------------------- */
-@media (max-width: 768px) {
+@media (pointer: coarse) {
   .page-content { padding: 16px; }
 }
 
@@ -1525,7 +1527,7 @@ td .flag-actions { margin-top: 0; }
   display: grid; grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1fr) auto auto;
   gap: 6px; align-items: center;
 }
-@media (max-width: 560px) {
+@media (pointer: coarse) and (max-width: 560px) {
   .ingredient-row { grid-template-columns: 1fr 80px; }
 }
 .price-cell {
@@ -1542,7 +1544,7 @@ td .flag-actions { margin-top: 0; }
 .movement-line-main { display: flex; gap: 6px; align-items: center; }
 .movement-line-main > select:first-child { flex: 2 1 200px; min-width: 0; }
 .movement-line-main > .form-input { flex: 1 1 90px; min-width: 0; }
-@media (max-width: 560px) { .movement-line-main { flex-wrap: wrap; } }
+@media (pointer: coarse) and (max-width: 560px) { .movement-line-main { flex-wrap: wrap; } }
 .detail-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .detail-list dt { color: var(--text-muted); }
 .detail-list dd { margin: 0; }
@@ -1626,7 +1628,7 @@ tr.row-short td { background: var(--bg-error); }
 .pl-reset { border: none; background: none; color: var(--accent-dark); cursor: pointer; padding: 0; font-size: 12px; }
 .pl-out { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.4fr); gap: 12px; }
 .pl-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
-@media (max-width: 420px) { .pl-inputs { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) and (max-width: 420px) { .pl-inputs { grid-template-columns: minmax(0, 1fr); } }
 .pl-field { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: var(--bg-surface); }
 .pl-field.is-key { border: 2px solid var(--accent); }
 .pl-res { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; background: var(--bg-surface); }
@@ -1646,7 +1648,7 @@ tr.row-short td { background: var(--bg-error); }
 .pl-staged-name { min-width: 0; }
 .pl-totals { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--text-sm); color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 10px; }
 .pl-totals strong { color: var(--text-primary); }
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .pl-mix, .pl-out { grid-template-columns: minmax(0, 1fr); }
   .pl-card, .pl-sub { padding: 10px; }
   .pl-staged-row { grid-template-columns: 24px 1fr auto 32px; }
@@ -1655,7 +1657,7 @@ tr.row-short td { background: var(--bg-error); }
 
 .pl-tile .pl-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-missing { font-size: var(--text-xs); color: var(--color-warning); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-@media (max-width: 760px) { .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); } .pl-baseline { white-space: normal; } }
+@media (pointer: coarse) { .pl-tiles { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); } .pl-baseline { white-space: normal; } }
 
 /* Product picker (2026-10-20) */
 .pp { display: flex; flex-direction: column; gap: 10px; }
@@ -1724,12 +1726,12 @@ button.sidebar-logo-mark { border: none; cursor: pointer; padding: 0; }
 .pl-recipe .pl-autosize .pl-num { grid-area: 1 / 1; width: 100% !important; min-width: 0; font: inherit; padding: 0; }
 .pl-recipe .pl-tile .pl-unit { font-size: 10px; margin: 0; align-self: flex-end; padding-bottom: 3px; }
 .pl-recipe .pl-tile.unit-below .pl-unit { margin-left: auto; padding-bottom: 0; }
-@media (max-width: 760px) { .pl-autosize { font-size: var(--text-xl); } }
+@media (pointer: coarse) { .pl-autosize { font-size: var(--text-xl); } }
 
 /* the number box is as wide as its digits (field-sizing where supported) */
 .pl-recipe .pl-tile-in .pl-num.pl-fit { flex: none; width: calc(var(--len) * 1ch + 4px); min-width: 1ch; font-size: var(--text-2xl); line-height: 1.1; padding: 0; }
 @supports (field-sizing: content) { .pl-recipe .pl-tile-in .pl-num.pl-fit { field-sizing: content; width: auto; } }
-@media (max-width: 760px) { .pl-recipe .pl-tile-in .pl-num.pl-fit { font-size: var(--text-xl); } }
+@media (pointer: coarse) { .pl-recipe .pl-tile-in .pl-num.pl-fit { font-size: var(--text-xl); } }
 
 /* Production: confirmation, previews, staged rows (2026-10-21) */
 .modal.modal-xl { max-width: 1040px; width: 96vw; }
@@ -1747,7 +1749,7 @@ button.sidebar-logo-mark { border: none; cursor: pointer; padding: 0; }
 .ds-muted { color: var(--text-muted); }
 .ds-short td { color: var(--color-error); }
 .ds-table .pl-badge { margin-left: 4px; }
-@media (max-width: 760px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } .ds-cure { margin-left: 0; } }
+@media (pointer: coarse) { .ds-grid { grid-template-columns: minmax(0, 1fr); } .ds-cure { margin-left: 0; } }
 .bp { display: flex; flex-direction: column; gap: 10px; }
 .bp-row { display: flex; flex-direction: column; gap: 2px; }
 .bp-big { font-size: var(--text-xl); }
@@ -1759,7 +1761,7 @@ button.sidebar-logo-mark { border: none; cursor: pointer; padding: 0; }
 .pl-staged-name { display: flex; flex-direction: column; gap: 2px; }
 .pl-staged-res { font-size: var(--text-xs); color: var(--text-secondary); }
 .pl-staged-actions { display: inline-flex; gap: 2px; }
-@media (max-width: 760px) { .pl-staged-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .pl-staged-row > span:nth-child(3), .pl-staged-row > span:nth-child(4) { display: none; } }
+@media (pointer: coarse) { .pl-staged-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .pl-staged-row > span:nth-child(3), .pl-staged-row > span:nth-child(4) { display: none; } }
 
 /* Production ledger toolbar */
 .pled-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -1795,7 +1797,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .sim-mat strong { font-size: var(--text-xl); color: var(--accent-dark); }
 .sim-mat.is-short { border-color: var(--color-error); }
 .sim-mat.is-short strong { color: var(--color-error); }
-@media (max-width: 760px) { .sim-inputs { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .sim-inputs { grid-template-columns: minmax(0, 1fr); } }
 
 /* Product picker: capacity badge (planner only) */
 .pp-cap { font-size: var(--text-xs); font-weight: 700; color: var(--accent-dark); background: var(--accent-soft, var(--bg-canvas)); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
@@ -1841,7 +1843,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .po-draft { border-color: var(--accent); }
 .pl-order { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--text-muted); }
 .pl-order select { width: auto; max-width: 260px; height: 30px; padding: 2px 8px; font-size: var(--text-xs); }
-@media (max-width: 760px) { .po-fields { grid-template-columns: minmax(0, 1fr); } .po-line { grid-template-columns: minmax(0, 1fr) 100px 32px; } .po-line .pl-help { display: none; } }
+@media (pointer: coarse) { .po-fields { grid-template-columns: minmax(0, 1fr); } .po-line { grid-template-columns: minmax(0, 1fr) 100px 32px; } .po-line .pl-help { display: none; } }
 
 /* Stock (2026-10-23): raw materials / finished goods, one card per item */
 .sk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-surface); margin-bottom: 12px; }
@@ -1901,7 +1903,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .pe-more summary { cursor: pointer; font-size: var(--text-sm); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; list-style: none; }
 .pe-more-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .pe-left { margin-right: auto; }
-@media (max-width: 600px) { .pe-row { grid-template-columns: minmax(0, 1fr); } .pc { flex-wrap: wrap; } }
+@media (pointer: coarse) and (max-width: 600px) { .pe-row { grid-template-columns: minmax(0, 1fr); } .pc { flex-wrap: wrap; } }
 
 /* Materials (2026-10-23): summary, opening-stock banner, one card per material */
 .mm-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent-soft); flex-wrap: wrap; }
@@ -1919,7 +1921,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .mm-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 14px; flex-wrap: wrap; }
 .mm-qty strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
 .mm-value { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; font-size: var(--text-sm); }
-@media (max-width: 760px) { .mm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (pointer: coarse) { .mm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Materials, compact (2026-10-23): summary above the tabs, one-row cards */
 .mm-stats { margin: 4px 0 10px; gap: 8px; }
@@ -1939,7 +1941,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .mm-card:hover { border-color: var(--border-strong); }
 .mm-value { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 0; padding: 0 14px; font-size: var(--text-sm); white-space: nowrap; }
 .mm-actions { grid-column: 3; }
-@media (max-width: 760px) { .mm-card { grid-template-columns: minmax(0, 1fr) auto; } .mm-value { grid-column: 1; grid-row: auto; align-items: flex-start; padding: 0 12px 8px; } .mm-actions { grid-column: 2; grid-row: 1 / span 3; } }
+@media (pointer: coarse) { .mm-card { grid-template-columns: minmax(0, 1fr) auto; } .mm-value { grid-column: 1; grid-row: auto; align-items: flex-start; padding: 0 12px 8px; } .mm-actions { grid-column: 2; grid-row: 1 / span 3; } }
 
 /* List cards, one layout for every list (2026-10-23): category over name | figure in the centre | details | actions */
 .lk-card { cursor: pointer; }
@@ -1980,7 +1982,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .ih-detail { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; padding: 4px 12px 10px 36px; font-size: var(--text-xs); }
 .ih-detail dt { color: var(--text-muted); }
 .ih-detail dd { margin: 0; }
-@media (max-width: 640px) { .ih-line { grid-template-columns: 16px 46px minmax(0, 1fr) auto auto; } .ih-who, .ih-price { display: none; } }
+@media (pointer: coarse) and (max-width: 640px) { .ih-line { grid-template-columns: 16px 46px minmax(0, 1fr) auto auto; } .ih-who, .ih-price { display: none; } }
 .pu-item { cursor: pointer; user-select: none; }
 .pu-item:hover { color: var(--accent-text); text-decoration: underline dotted; }
 
@@ -2004,7 +2006,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .pb-mat-val strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
 .pb-mat-unit { font-size: 10px; color: var(--text-muted); }
 .pb-left { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
-@media (max-width: 760px) { .pb-row { grid-template-columns: minmax(0, 1fr) auto; } .pb-strip { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .pb-avg { grid-column: 2; grid-row: 1; } .pb-pcs { grid-column: 1; } }
+@media (pointer: coarse) { .pb-row { grid-template-columns: minmax(0, 1fr) auto; } .pb-strip { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .pb-avg { grid-column: 2; grid-row: 1; } .pb-pcs { grid-column: 1; } }
 .pb-strip { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
 .pb-mat-val { white-space: nowrap; }
 .pb-strip { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
@@ -2076,7 +2078,7 @@ tr.cp-over td { background: var(--bg-warning); }
 .pb-cost-sqm { font-size: var(--text-xs); color: var(--text-secondary); }
 .pb-cost-head { margin-left: auto; color: var(--text-secondary); }
 .pb-cost-head strong { color: var(--text-primary); font-size: var(--text-sm); }
-@media (max-width: 760px) { .pb.has-cost .pb-row { grid-template-columns: minmax(0, 1fr) auto; } .pb-cost { grid-column: 1 / -1; text-align: left; } .pb-cost-val { align-items: flex-start; flex-direction: row; gap: 8px; } }
+@media (pointer: coarse) { .pb.has-cost .pb-row { grid-template-columns: minmax(0, 1fr) auto; } .pb-cost { grid-column: 1 / -1; text-align: left; } .pb-cost-val { align-items: flex-start; flex-direction: row; gap: 8px; } }
 .pb-head { flex-wrap: wrap; row-gap: 2px; }
 .pb-head > strong { white-space: nowrap; }
 /* "passed" under the pieces, not beside them — beside, it ran over the materials (2026-10-25) */
@@ -2089,9 +2091,9 @@ tr.cp-over td { background: var(--bg-warning); }
 .pb-strip.is-soft .pb-strip-row .pb-mat + .pb-mat .pb-mat-label { opacity: .75; }
 .pb-strip.is-soft .pb-strip-row.is-steel .pb-mat:first-child .pb-mat-val strong { color: var(--text-secondary); font-weight: 500; }
 .pb-strip.is-soft .pb-strip-row.is-steel .pb-mat:first-child .pb-mat-label { opacity: .75; }
-@media (max-width: 760px) { .pb-strip-row { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }
+@media (pointer: coarse) { .pb-strip-row { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }
 /* Day total: its materials (more than a batch — press + vibro) on one row across the full width, under the totals */
-@media (min-width: 761px) { .pb-total .pb-strip { grid-column: 1 / -1; grid-row: 2; } .pb-total .pb-avg { grid-column: 4; grid-row: 1; } .pb-total .pb-cost { grid-column: 5; grid-row: 1; } }
+@media not all and (pointer: coarse) { .pb-total .pb-strip { grid-column: 1 / -1; grid-row: 2; } .pb-total .pb-avg { grid-column: 4; grid-row: 1; } .pb-total .pb-cost { grid-column: 5; grid-row: 1; } }
 
 /* Production tracking in the batch note zone (056): one compact strip */
 .bn { display: flex; flex-direction: column; gap: 6px; }
@@ -2149,8 +2151,8 @@ tr.cp-over td { background: var(--bg-warning); }
 /* Materials never overlap (2026-10-25): tiles keep their figure width and wrap when the strip is narrow (a small window);
    at the developing screen they stay on one row (locked); the steel row keeps the same columns */
 .pb-strip-row { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
-@media (max-width: 760px) { .pb-strip-row { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }
-@media (min-width: 761px) { .pb-total .pb-strip-row { grid-template-columns: repeat(var(--pb-n), minmax(0, 1fr)); } }   /* the day total spreads its materials over its full width */
+@media (pointer: coarse) { .pb-strip-row { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }
+@media not all and (pointer: coarse) { .pb-total .pb-strip-row { grid-template-columns: repeat(var(--pb-n), minmax(0, 1fr)); } }   /* the day total spreads its materials over its full width */
 
 /* People and labour norm (057) */
 .ds-people { font-size: var(--text-sm); }
@@ -2268,7 +2270,7 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
 
 /* summary cards: always one row on the developing screen (2026-10-27), clickable ones */
-@media (min-width: 761px) { .mm-stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+@media not all and (pointer: coarse) { .mm-stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 .mm-stat .pl-help, .mm-stat .pl-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-stat.mm-click { cursor: pointer; }
 .mm-stat.mm-click:hover { border-color: var(--border-strong); }
@@ -2411,18 +2413,18 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 .pp-table th, .pp-table td { padding: 7px 10px; font-size: var(--text-sm); }
 .pp-net { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font-weight: 600; }
 .pp-net strong { font-size: 1.1rem; }
-@media (max-width: 640px) { .pp-grid { grid-template-columns: 1fr; } }
+@media (pointer: coarse) and (max-width: 640px) { .pp-grid { grid-template-columns: 1fr; } }
 
 .pp-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pp-facts > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
 .pp-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pp-pay > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: var(--text-sm); }
 .pp-pay strong { font-size: 1.05rem; }
-@media (max-width: 640px) { .pp-facts, .pp-pay { grid-template-columns: 1fr; } }
+@media (pointer: coarse) and (max-width: 640px) { .pp-facts, .pp-pay { grid-template-columns: 1fr; } }
 
 /* Phone: top bar + sliding menu (2026-10-30) */
 .m-topbar { display: none; }
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .m-topbar { display: flex; align-items: center; gap: 10px; position: absolute; top: 0; left: 0; right: 0; height: 52px; padding: 0 12px; background: var(--bg-sidebar); border-bottom: 1px solid var(--border); z-index: 50; }
   .m-topbar-menu { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; background: none; color: var(--text-primary); cursor: pointer; }
   .m-topbar-menu .sidebar-badge { position: absolute; top: 0; right: 0; }
@@ -2465,14 +2467,14 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 .dd-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; }
 .dd-bars { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
 .dd-bar { width: min(14px, 40%); min-height: 1px; border-radius: 4px 4px 0 0; }
-@media (min-width: 761px) {
+@media not all and (pointer: coarse) {
   .dd-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dd-needs-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .dd-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Phone: wide tables scroll inside their card, the page itself never sideways (2026-10-30) */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .page-content, .card { min-width: 0; max-width: 100%; }
   .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .table-container thead th, .table-container tfoot td { position: static !important; }
@@ -2499,7 +2501,7 @@ thead th { box-shadow: inset 0 -1px 0 var(--border-strong); }
 .dd-num-big { grid-column: 1 / -1; }
 .dd-num-big strong { font-size: 1.9rem; }
 .dd-back { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-@media (min-width: 761px) {
+@media not all and (pointer: coarse) {
   .dd-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dd-num-big { grid-column: span 2; }
 }
@@ -2616,7 +2618,7 @@ select.form-input[aria-label="Period"] { width: auto; flex: none; height: 32px; 
 .pp-mark-sign { font-size: 1.6rem; font-weight: 700; }
 .pp-mark-who { font-weight: 700; font-size: var(--text-sm); letter-spacing: .04em; }
 .pp-mark-at { font-size: var(--text-xs); color: var(--text-secondary); }
-@media (max-width: 560px) { .pp-review { flex-direction: column; } .pp-marks { flex-direction: row; } }
+@media (pointer: coarse) and (max-width: 560px) { .pp-review { flex-direction: column; } .pp-marks { flex-direction: row; } }
 /* drawing the mark on the slip (109, 2026-11-06) */
 .slip-canvas { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
 .slip-canvas .pp-photo { display: block; user-select: none; -webkit-user-drag: none; }
@@ -2640,7 +2642,7 @@ select.form-input[aria-label="Period"] { width: auto; flex: none; height: 32px; 
 .sl-last-row .pe-field { flex: 1 1 220px; max-width: 360px; }
 .sl-efd-due .form-input { border-color: var(--color-warning, #d4a017); }
 .sl-buyer-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 640px) { .sl-buyer-row { grid-template-columns: 1fr; } }
+@media (pointer: coarse) and (max-width: 640px) { .sl-buyer-row { grid-template-columns: 1fr; } }
 /* the field a save error is about (2026-11-08) */
 .form-input.is-invalid { border-color: var(--color-error) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-error) 25%, transparent); }
 .sl-field-error { color: var(--color-error); font-size: var(--text-xs); margin-top: 4px; text-align: left; }
@@ -2838,7 +2840,7 @@ body.menu-top.menu-top-hidden .main-wrapper { padding-top: 112px; }
 .sl-have li .pl-help:not(.sl-have-pic .pl-help) { color: var(--text-primary); font-weight: 600; }
 .sl-have-sale { flex: 0 0 280px; display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm); }
 .sl-have-amt { font-size: 1.4rem; }
-@media (max-width: 760px) { .sl-have-sale { flex-basis: auto; } }
+@media (pointer: coarse) { .sl-have-sale { flex-basis: auto; } }
 /* suggestions under their box (2026-11-11) */
 .sg-pop { position: fixed; z-index: 1000; display: none; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 4px; max-height: 280px; overflow-y: auto; }
 .sg-item { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: var(--text-sm); color: var(--text-primary); }
@@ -2959,7 +2961,7 @@ body.menu-top.menu-top-hidden .main-wrapper { padding-top: 112px; }
 .wc-foot-left { display: flex; gap: 4px; margin-right: auto; }
 .wc-foot-left:has(+ .modal-footer-error) { margin-right: 0; }
 .wc-doc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 720px) { .wc-doc-layout { grid-template-columns: 1fr; } }
+@media (pointer: coarse) and (max-width: 720px) { .wc-doc-layout { grid-template-columns: 1fr; } }
 .wc-doc-setup { display: flex; flex-direction: column; gap: 12px; }
 .wc-doc-paper-wrap { max-width: 560px; width: 100%; margin: 0 auto; }
 .wc-doc-paper { background: #fff; color: #111; box-shadow: 0 2px 12px rgba(0,0,0,.35); overflow: hidden; box-sizing: border-box; }
@@ -3076,7 +3078,7 @@ body.menu-top.menu-top-hidden .main-wrapper { padding-top: 112px; }
 .payto-input:focus { outline: none; border-color: var(--accent); background: var(--bg-surface); }
 .payto-input.is-bad { border-color: var(--color-warning, #d4a017); }
 /* the Pay window on a phone: each detail under its label, full width (2026-11-16) */
-@media (max-width: 600px) {
+@media (pointer: coarse) and (max-width: 600px) {
   .payto-row { grid-template-columns: minmax(0, 1fr) 36px; gap: 2px 6px; padding: 6px 0; }
   .payto-row > .pl-help { grid-column: 1 / -1; }
   .payto-input, .payto-val { font-size: 14px; letter-spacing: -0.01em; }
@@ -3116,7 +3118,7 @@ body.menu-top.menu-top-hidden .main-wrapper { padding-top: 112px; }
 /* purchase form: each goods line shows its total by the qty and price (2026-11-16) */
 .ingredient-row.pu-goods-row { grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1fr) minmax(0, 1fr) minmax(110px, auto) auto; }
 .pu-line-total { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) {
+@media (pointer: coarse) and (max-width: 560px) {
   .ingredient-row.pu-goods-row { grid-template-columns: 1fr 80px; }
 }
 
@@ -3261,7 +3263,7 @@ a.ih-line { color: inherit; text-decoration: none; }
    PHONE (≤760px, 2026-11-23): the web is the phone app too (Capacitor) —
    nothing wider than the screen, buttons a finger can hit. Desktop unchanged.
 ---------------------------------------------------------------- */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   /* toolbars wrap instead of pushing a button off the screen (Statements' Excel) */
   .flex.items-center.gap-8 { flex-wrap: wrap; }
   .sim-head > div { min-width: 0; }
@@ -3276,7 +3278,7 @@ a.ih-line { color: inherit; text-decoration: none; }
 }
 
 /* phone cards (lib/phoneCards.js): a table.pc reads as one card a row on phones */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   table.pc { min-width: 0 !important; width: 100% !important; border-collapse: separate; }
   table.pc thead { display: none; }
   table.pc, table.pc tbody, table.pc tr, table.pc td { display: block; width: 100%; }
@@ -3296,12 +3298,12 @@ a.ih-line { color: inherit; text-decoration: none; }
 
 /* phone-only / desktop-only blocks (2026-11-23) */
 .ph-only { display: none !important; }   /* !important: a block's own display (e.g. .sbp flex) must not show it on a computer (2026-12-09 fix) */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .ph-only { display: block !important; }
   .dt-only { display: none !important; }
 }
 /* Sales book on phones: a card a sale */
-@media (max-width: 760px) { .sbp { display: flex !important; flex-direction: column; gap: 8px; } }
+@media (pointer: coarse) { .sbp { display: flex !important; flex-direction: column; gap: 8px; } }
 .sbp-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; cursor: pointer; }
 .sbp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .sbp-date { font-size: var(--text-xs); color: var(--text-muted); }
@@ -3314,13 +3316,13 @@ a.ih-line { color: inherit; text-decoration: none; }
 .sbp-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .sbp-sum { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 6px 2px; }
 /* page tabs on phones: swipe sideways without a scrollbar showing */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .page-tabs { scrollbar-width: none; }
   .page-tabs::-webkit-scrollbar { display: none; }
 }
 /* spreadsheets on phones (attendance month, pay sheet, monthly cash flow, reports): the first
    column (name, month, product) stays put while the figures swipe sideways */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   :is(table.at-month, table.ps-table, table.sheet) :is(th, td):first-child {
     position: sticky; left: 0; z-index: 2; background: var(--bg-surface);
     max-width: 120px; white-space: normal; box-shadow: 1px 0 0 var(--border-strong);
@@ -3329,7 +3331,7 @@ a.ih-line { color: inherit; text-decoration: none; }
   :is(table.at-month, table.ps-table, table.sheet) tfoot td:first-child { z-index: 5; }
 }
 /* last small controls on phones: recipe tiles, team / machine chips, text links */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .pl-tile .pl-num { min-height: 36px; }
   .bn-chip-sel, .bn-edit { min-height: 36px; }
   .link-btn { display: inline-block; padding: 8px 2px; }
@@ -3345,7 +3347,7 @@ a.ih-line { color: inherit; text-decoration: none; }
 
 /* LOCKED one-row sliding chips (2026-11-27, the user): on a phone every row of tabs and filter chips stays on one
    line and slides sideways — never wraps onto a second line */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .page-tabs, .page-group, .filter-chips, .ptc-chips, .pp-chips, .bn-strip {
     flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-snap-type: x proximity;
@@ -3385,7 +3387,7 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 
 /* phones (2026-12-02, the user: "arrange them smart"): the period bar in two tidy rows — ‹ › and the period on one,
    This month and the dropdown on the next; Needs you now one count a line */
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .dd-period { flex-wrap: wrap; row-gap: 6px; }
   .dd-period > span { flex: 1 1 calc(100% - 96px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dd-period .dd-reset, .dd-period .dd-select { flex: 1 1 0; min-width: 0; }
@@ -3402,7 +3404,7 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .dd-split-parts > *:hover span { text-decoration: underline; }
 .dd-split-main strong { white-space: nowrap; }
 .dd-split-parts > * strong { font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) {
+@media (pointer: coarse) {
   .dd-split .dd-split-main strong { font-size: 1.45rem; }
   .dd-split { gap: 10px; }
   .dd-split-parts { padding-left: 10px; }
@@ -3439,3 +3441,9 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .st-ded-on strong { color: var(--color-warning, #d97706); }
 .st-ded-on:hover strong { text-decoration: underline; }
 .th-row.th-strong strong, .th-row.th-strong > span:first-child { font-weight: 700; color: var(--text-primary); }
+
+/* a computer keeps the computer layout in a narrow window: it scrolls sideways instead of squeezing (2026-12-09) */
+@media not all and (pointer: coarse) {
+  html, body { min-width: 1100px; }
+  .tm-bar { min-width: 1100px; }
+}

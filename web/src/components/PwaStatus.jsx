@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PHONE_MQ } from '../lib/device';
 
 const DISMISS_KEY = 'mois.install.dismissed';
 const wasDismissed = () => { try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; } };
@@ -52,7 +53,7 @@ export default function PwaStatus() {
 
   useEffect(() => {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    const phone = window.matchMedia('(max-width: 760px)').matches;
+    const phone = window.matchMedia(PHONE_MQ).matches;
     if (standalone || !phone || wasDismissed()) return undefined;
     const ua = window.navigator.userAgent;
     if (/iPhone|iPad|iPod/.test(ua)) { setIosHint(true); return undefined; }

@@ -8,6 +8,7 @@ import { useOpenTabs } from '../lib/crumbs';
 import { dateText } from '../lib/format';
 import { orgToday } from '../lib/inventory';
 import { ArrowLeft, ChevronRight, Settings as SettingsIcon } from 'lucide-react';
+import { isPhoneDevice } from '../lib/device';
 
 /**
  * PageShell — the standard page frame (2026-10-17). No top bar: the page
@@ -63,7 +64,7 @@ export default function PageShell({ title, subtitle, description, primaryAction,
     const align = () => {
       const hdr = main.querySelector(':scope > .page-header-row');
       const tabs = main.querySelector('.page-tabs.is-page, .page-group');
-      if (!hdr || !tabs || hdr.contains(tabs) || getComputedStyle(hdr).display === 'none' || window.innerWidth < 760) { main.classList.remove('hdr-on-tabs'); if (tabs) tabs.style.paddingRight = ''; return; }
+      if (!hdr || !tabs || hdr.contains(tabs) || getComputedStyle(hdr).display === 'none' || isPhoneDevice()) { main.classList.remove('hdr-on-tabs'); if (tabs) tabs.style.paddingRight = ''; return; }
       main.classList.add('hdr-on-tabs');
       // measured where the tabs normally sit — while they are frozen at the screen top (scrolled), their offset is the
       // frozen one, and the buttons were left floating mid-page (2026-12-09)
