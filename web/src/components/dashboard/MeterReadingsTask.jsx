@@ -47,7 +47,8 @@ export default function MeterReadingsTask({ branchId }) {
         const d = dueOf(m.id);
         return (
           <span key={m.id} className="mr-meter-inline" title={last ? `Latest reading: ${dateText(last.read_on)} ${last.slot}` : 'No reading yet'}>
-            <strong>{m.name}</strong> {last ? `${units(Number(last.reading))} units left` : 'no reading yet'}
+            {/* the meter's name starts a LUKU top-up for it (2026-12-09, the user) */}
+            <Link to={`/expenses?tab=electricity&topup=${m.id}`} className="mr-topup" title={`Top up ${m.name}`}><strong>{m.name}</strong></Link> {last ? `${units(Number(last.reading))} units left` : 'no reading yet'}
             {d.length > 0 ? <span className="mr-due"> · {d.join(' & ')} due</span> : <span className="mr-ok"> · today done</span>}
           </span>
         );

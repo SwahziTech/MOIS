@@ -26,7 +26,7 @@ const TOPUP = { waiting: ['Waiting for the branch manager', 'badge-warning'], ap
  * idle days, nights, and units per cement bag on its machines. Costing
  * charges day use to the batches on the meter's machines (073).
  */
-export default function ElectricityPanel({ branchId, tabs, onOrder }) {
+export default function ElectricityPanel({ branchId, tabs, onOrder, onTopUp }) {
   const { organization, canAt } = useAuth();
   const money = v => formatMoney(v, organization?.currency_code);
   const today = orgToday(organization?.timezone);
@@ -200,7 +200,8 @@ export default function ElectricityPanel({ branchId, tabs, onOrder }) {
       {reading && <ReadingsModal meters={data.meters.filter(m => m.status === 'active')} readings={data.readings} today={today}
         onClose={() => setReading(false)} onSaved={async () => { setReading(false); await load(); }} />}
       {asking && <TopupModal meters={data.meters.filter(m => m.status === 'active')} onClose={() => setAsking(false)} onSaved={async () => { setAsking(false); setTab('topups'); await load(); }} />}
-      {meterOpen && <MeterSettings meter={meterOpen} branchId={branchId} onClose={() => setMeterOpen(null)} onChanged={load} />}
+      {meterOpen && <MeterSettings meter={meterOpen} branchId={branchId} onClose={() => setMeterOpen(null)} onChanged={load}
+        onTopUp={onTopUp && meterOpen.status === 'active' ? () => { const m = meterOpen; setMeterOpen(null); onTopUp(m); } : null} />}
       {buying && <BuyModal q={buying} meterName={meterName(buying.lines[0].meter_id)} today={today} money={money} onClose={() => setBuying(null)} onSaved={async () => { setBuying(null); await load(); }} />}
       {deciding && <TopupDecision {...deciding} onClose={() => setDeciding(null)} onDone={async () => { setDeciding(null); await load(); }} />}
       {fixing && <FixModal row={fixing} name={meterName(fixing.meter_id)} today={today} onClose={() => setFixing(null)} onDone={async () => { setFixing(null); await load(); }} />}
@@ -435,7 +436,7 @@ export function BuyModal({ q, meterName, today, money, onClose, onSaved }) {
  * back, and the machines it feeds — tick them. A meter can feed several machines; a machine is on one
  * meter only (taken ones show which meter has them). Batches and cement bags follow these machines.
  */
-function MeterSettings({ meter, branchId, onClose, onChanged }) {
+function MeterSettings({ meter, branchId, onClose, onChanged, onTopUp = null }) {
   const { organization, canAt } = useAuth();
   const canEdit = canAt('procurement.receive', branchId, null) || canAt('production.create', branchId, null) || canAt('products.manage', branchId, null);
   const [m, setM] = useState(meter);
@@ -476,7 +477,9 @@ function MeterSettings({ meter, branchId, onClose, onChanged }) {
       footer={<>{error && <span className="modal-footer-error" role="alert">{error}</span>}
         {canEdit && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => run(supabase.from('power_meters').update({ status: m.status === 'active' ? 'inactive' : 'active' }).eq('id', m.id))}>{m.status === 'active' ? 'Retire' : 'Bring back'}</button>}
         {canEdit && changed && <button type="button" className="btn btn-outline" disabled={busy || !name.trim()} onClick={saveDetails}>Save</button>}
-        <button type="button" className="btn btn-primary" onClick={onClose}>Done</button></>}>
+        {/* a LUKU top-up for this meter, straight from here (2026-12-09, the user) */}
+        {onTopUp && <button type="button" className="btn btn-primary" onClick={onTopUp}><Zap size={14} /> Top up</button>}
+        <button type="button" className={onTopUp ? 'btn btn-outline' : 'btn btn-primary'} onClick={onClose}>Done</button></>}>
       <div className="modal-form">
         <div className="form-row">
           <label className="pe-field"><span>Name</span><input className="form-input" disabled={!canEdit} value={name} onChange={e => setName(e.target.value)} /></label>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShoppingCart, Plus, Trash2, Filter, Paperclip, Eye } from 'lucide-react';
 import ProofBox from '../components/ProofBox';
@@ -135,7 +135,21 @@ export default function Purchases({ section = 'purchases' }) {
   const [expChip,   setExpChip]   = useState('');
   const [editingExpense, setEditingExpense] = useState(null);   // 'new' | an expense
   const [expSettings, setExpSettings] = useState(false);        // ⚙: LUKU meters (072)
-  const [expensePrefill, setExpensePrefill] = useState(null);   // a new expense for an approved request line (080) or an order line (082)
+  const [expensePrefill, setExpensePrefill] = useState(null);
+  // a LUKU top-up for a meter (2026-12-09, the user): the expense form opens on Electricity with that meter chosen
+  const topUp = m => {
+    const cat = expCats.find(c => /^\s*electricity\b/i.test(c.name ?? '') && c.status !== 'inactive');
+    setExpensePrefill({ category_id: cat?.id ?? '', meter_id: m.id, description: `LUKU token — ${m.name}` });
+    setEditingExpense('new');
+  };
+  // from Home's meter strip: ?topup=<meter id>
+  const topUpAsked = new URLSearchParams(window.location.search).get('topup');
+  const topUpDone = useRef(false);
+  useEffect(() => {
+    if (!topUpAsked || topUpDone.current || !expCats.length) return;
+    topUpDone.current = true;
+    supabase.from('power_meters').select('id, name').eq('id', topUpAsked).maybeSingle().then(({ data }) => { if (data) topUp(data); });
+  }, [topUpAsked, expCats.length]); // eslint-disable-line react-hooks/exhaustive-deps   // a new expense for an approved request line (080) or an order line (082)
   const [ordersKey, setOrdersKey] = useState(0);                // refreshes the Orders list after a token is recorded
   const [tokenFor, setTokenFor] = useState(null);               // a LUKU order line being recorded as bought (082)
 
@@ -425,7 +439,7 @@ export default function Purchases({ section = 'purchases' }) {
           )}
         </div>
       )
-      : tab === 'electricity' ? <ElectricityPanel branchId={branchId} onOrder={q => { setOrderFrom(q); setTab('requests'); }} /> : <div className="card">
+      : tab === 'electricity' ? <ElectricityPanel branchId={branchId} onOrder={q => { setOrderFrom(q); setTab('requests'); }} onTopUp={topUp} /> : <div className="card">
         {error ? <ErrorState message={error} onRetry={load} /> : (
           <div className="table-container">
             {tab === 'waiting' && (

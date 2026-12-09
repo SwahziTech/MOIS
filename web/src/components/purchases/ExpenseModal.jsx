@@ -58,7 +58,7 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
   const [error, setError] = useState('');
   // LUKU (072): an Electricity expense names its meter and units; it is recorded as the meter's token
   const [meters, setMeters] = useState([]);
-  const [meterId, setMeterId] = useState('');
+  const [meterId, setMeterId] = useState(prefill?.meter_id ?? '');   // a top-up started from a meter (2026-12-09)
   const [loadedTime, setLoadedTime] = useState(() => new Date().toTimeString().slice(0, 5));
   const [token, setToken] = useState(null);     // the token this expense came from
   // production overheads (076): the machine/line an expense is for; none = the whole branch
