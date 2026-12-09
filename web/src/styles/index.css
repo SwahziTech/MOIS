@@ -3295,13 +3295,13 @@ a.ih-line { color: inherit; text-decoration: none; }
 }
 
 /* phone-only / desktop-only blocks (2026-11-23) */
-.ph-only { display: none; }
+.ph-only { display: none !important; }   /* !important: a block's own display (e.g. .sbp flex) must not show it on a computer (2026-12-09 fix) */
 @media (max-width: 760px) {
-  .ph-only { display: block; }
+  .ph-only { display: block !important; }
   .dt-only { display: none !important; }
 }
 /* Sales book on phones: a card a sale */
-.sbp { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 760px) { .sbp { display: flex !important; flex-direction: column; gap: 8px; } }
 .sbp-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; cursor: pointer; }
 .sbp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .sbp-date { font-size: var(--text-xs); color: var(--text-muted); }
