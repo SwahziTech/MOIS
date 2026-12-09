@@ -3450,3 +3450,8 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 /* a meter's name on Home opens its LUKU top-up (2026-12-09) */
 .mr-topup { color: inherit; text-decoration: none; }
 .mr-topup:hover strong { text-decoration: underline; }
+
+/* a date written once: the same date as the row above shows blank (lib/dateOnce.js, 2026-12-09) — PC and phone tables */
+td.date-repeat, td.date-repeat * { color: transparent !important; }
+/* a list shown as cards on a phone: each card keeps its date */
+@media (pointer: coarse) { table.pc td.date-repeat, table.pc td.date-repeat * { color: inherit !important; } }

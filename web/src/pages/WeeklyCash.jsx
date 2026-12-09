@@ -32,6 +32,16 @@ const weekRange = (a, b) => `${a.slice(0, 4) === b.slice(0, 4) ? dateText(a).rep
 // balance, the cash sent and the items; TOTAL CASH, each running balance, TOTAL CASH (out) and the
 // closing BALANCE are worked out, and the last two rows always stay last.
 const FORMULA_ROW = /^\s*(balance|cash\s*sent|total)/i;
+// a spending row typed without a date takes the date of the row above (2026-12-09, the user: write a date once)
+const fillDates = rows => {
+  if (!rows) return rows;
+  let last = '';
+  return rows.map(r => {
+    const d = String(r.date ?? '').trim();
+    if (d) { last = d; return r; }
+    return last && !FORMULA_ROW.test(r.description || '') && String(r.description ?? '').trim() ? { ...r, date: last } : r;
+  });
+};
 // any rows (imported, typed, saved) → { date, opening, sent, items }
 function sheetParts(rows) {
   const bal = rows.find(r => /^\s*balance\s*$/i.test(r.description || ''));
@@ -586,6 +596,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
   };
   async function save({ keepOpen = false, lastWeek = sheetLW, send = false } = {}) {
     setError('');
+    lastWeek = fillDates(lastWeek);
     if (!check()) return null;
     setBusy(true);
     // the branch manager posts: the sheet's spending goes into MOIS first; on a problem it is saved, not sent
