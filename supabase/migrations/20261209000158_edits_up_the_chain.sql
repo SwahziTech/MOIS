@@ -1,7 +1,7 @@
 -- ============================================================
 -- 158 — editing purchases and expenses up the chain (2026-12-09, the user)
---   Within a few days of being entered (branches.free_edit_days, 3 by default, set by the branch manager in Procurement ⚙),
---   a secretary corrects a purchase or expense at once (2026-12-09, the user).
+--   Within a few days of its own date (branches.free_edit_days, 3 by default, set by the branch manager in Procurement ⚙),
+--   a purchase or expense is corrected at once, and a production day is entered at once (2026-12-09, the user).
 --   After that, a secretary's edit of a recorded purchase or expense (amounts and prices; date, supplier, category; what was
 --   paid) waits for the branch manager in Approvals; the branch manager's (or a director's) edit applies at once.
 --   edit_purchase / edit_expense do the right one and say which: { applied } or { queued }. update_purchase /
@@ -13,17 +13,18 @@ ALTER TABLE public.branches ADD COLUMN IF NOT EXISTS free_edit_days integer NOT 
 ALTER TABLE public.branches DROP CONSTRAINT IF EXISTS branches_free_edit_days_check;
 ALTER TABLE public.branches ADD CONSTRAINT branches_free_edit_days_check CHECK (free_edit_days BETWEEN 0 AND 60);
 
--- entered recently enough, at this branch, to be corrected without approval
-CREATE OR REPLACE FUNCTION public.free_edit_ok(p_branch uuid, p_entered timestamptz)
+-- a transaction dated recently enough, at this branch, to be entered or corrected without approval
+CREATE OR REPLACE FUNCTION public.free_edit_ok(p_branch uuid, p_day date)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT p_entered >= now() - make_interval(days => coalesce((SELECT free_edit_days FROM public.branches WHERE id = p_branch), 3))
+  SELECT p_day >= public.org_today((SELECT organization_id FROM public.branches WHERE id = p_branch))
+                 - coalesce((SELECT free_edit_days FROM public.branches WHERE id = p_branch), 3)
 $$;
-GRANT EXECUTE ON FUNCTION public.free_edit_ok(uuid, timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.free_edit_ok(uuid, date) TO authenticated;
 
 -- the branch manager (or a director) sets it for their branch
 CREATE OR REPLACE FUNCTION public.set_free_edit_days(p_branch uuid, p_days integer)
@@ -64,7 +65,7 @@ BEGIN
   IF NOT FOUND OR pu.status <> 'recorded' THEN RAISE EXCEPTION 'Purchase not found' USING ERRCODE = '23514'; END IF;
   -- 158: a secretary's edit goes to the branch manager (edit_purchase); only the BM / directors, or an approved edit, change it here
   IF NOT (public.has_permission_at('procurement.approve', pu.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on'
-          OR (public.free_edit_ok(pu.branch_id, pu.created_at) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id))) THEN
+          OR (public.free_edit_ok(pu.branch_id, pu.purchase_date) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id))) THEN
     RAISE EXCEPTION 'Your change goes to the branch manager for approval' USING ERRCODE = '42501';
   END IF;
   IF NOT public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id) AND coalesce(current_setting('mois.approved_change', true), '') <> 'on' THEN
@@ -118,7 +119,7 @@ BEGIN
   IF NOT FOUND OR ex.status <> 'recorded' THEN RAISE EXCEPTION 'Expense not found' USING ERRCODE = '23514'; END IF;
   -- 158: a secretary's edit goes to the branch manager (edit_expense); only the BM / directors, or an approved edit, change it here
   IF NOT (public.has_permission_at('procurement.approve', ex.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on'
-          OR (public.free_edit_ok(ex.branch_id, ex.created_at) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL))) THEN
+          OR (public.free_edit_ok(ex.branch_id, ex.expense_date) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL))) THEN
     RAISE EXCEPTION 'Your change goes to the branch manager for approval' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO f FROM public.expense_fields(p, ex.branch_id);
@@ -274,9 +275,9 @@ DECLARE pu public.purchases; rid uuid;
 BEGIN
   SELECT * INTO pu FROM public.purchases WHERE id = p_id AND organization_id = public.get_my_org_id();
   IF NOT FOUND THEN RAISE EXCEPTION 'Purchase not found' USING ERRCODE = '23514'; END IF;
-  -- the BM / directors, or anyone who records purchases within the branch's days of it being entered: at once
+  -- the BM / directors, or anyone who records purchases dated within the branch's days: at once
   IF public.has_permission_at('procurement.approve', pu.branch_id, NULL)
-     OR (public.free_edit_ok(pu.branch_id, pu.created_at) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id)) THEN
+     OR (public.free_edit_ok(pu.branch_id, pu.purchase_date) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id)) THEN
     PERFORM public.update_purchase(p_id, p);
     RETURN jsonb_build_object('applied', true);
   END IF;
@@ -311,9 +312,9 @@ DECLARE ex public.expenses; rid uuid;
 BEGIN
   SELECT * INTO ex FROM public.expenses WHERE id = p_id AND organization_id = public.get_my_org_id() AND status = 'recorded';
   IF NOT FOUND THEN RAISE EXCEPTION 'Expense not found' USING ERRCODE = '23514'; END IF;
-  -- the BM / directors, or anyone who records expenses within the branch's days of it being entered: at once
+  -- the BM / directors, or anyone who records expenses dated within the branch's days: at once
   IF public.has_permission_at('procurement.approve', ex.branch_id, NULL)
-     OR (public.free_edit_ok(ex.branch_id, ex.created_at) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL)) THEN
+     OR (public.free_edit_ok(ex.branch_id, ex.expense_date) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL)) THEN
     PERFORM public.update_expense(p_id, p);
     RETURN jsonb_build_object('applied', true);
   END IF;
@@ -336,3 +337,134 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.edit_expense(uuid, jsonb, text) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.edit_expense(uuid, jsonb, text) TO authenticated;
+
+-- 158: production for a recent date (within the branch's days) is recorded at once — request_change as in 153, plus that
+CREATE OR REPLACE FUNCTION public.request_change(p_kind text, p_branch_id uuid, p_payload jsonb, p_summary text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  done   jsonb;
+  org    uuid := public.get_my_org_id();
+  br     uuid;
+  wh     uuid;
+  new_id uuid;
+BEGIN
+  IF org IS NULL OR auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not signed in to an organization' USING ERRCODE = '42501';
+  END IF;
+  IF nullif(btrim(p_summary), '') IS NULL THEN
+    RAISE EXCEPTION 'Describe the change' USING ERRCODE = '23514';
+  END IF;
+
+  IF p_kind = 'price' THEN
+    br := p_branch_id;
+    IF jsonb_typeof(p_payload->'rows') IS DISTINCT FROM 'array' OR jsonb_array_length(p_payload->'rows') = 0 THEN
+      RAISE EXCEPTION 'No price to change' USING ERRCODE = '23514';
+    END IF;
+    IF NOT public.has_permission_at('products.manage', br, NULL) THEN
+      RAISE EXCEPTION 'You can''t change prices at this branch' USING ERRCODE = '42501';
+    END IF;
+  ELSIF p_kind = 'color_rule' THEN
+    -- a category's colour pricing at one branch, proposed by that branch (039)
+    br := p_branch_id;
+    IF NOT EXISTS (SELECT 1 FROM public.branches WHERE id = br AND organization_id = org) THEN
+      RAISE EXCEPTION 'Branch not found' USING ERRCODE = '23514';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.product_category_colors pcc JOIN public.product_categories c ON c.id = pcc.category_id
+                   WHERE pcc.category_id = nullif(p_payload->>'category_id', '')::uuid AND c.organization_id = org) THEN
+      RAISE EXCEPTION 'Choose a category that has colours' USING ERRCODE = '23514';
+    END IF;
+    IF coalesce(p_payload->>'pricing_type', '') NOT IN ('delta_over_base_color', 'absolute_price_per_sqmt')
+       OR nullif(p_payload->>'base_color_id', '') IS NULL THEN
+      RAISE EXCEPTION 'Choose the base colour and how other colours are priced' USING ERRCODE = '23514';
+    END IF;
+    IF NOT public.has_permission_at('products.manage', br, NULL) THEN
+      RAISE EXCEPTION 'You can''t change colour pricing at this branch' USING ERRCODE = '42501';
+    END IF;
+  ELSIF p_kind = 'production_day' THEN
+    -- a day's batches dated earlier (044): the branch's recorder sends them; nothing is
+    -- recorded until an admin approves. Checked now, as if approved, then undone, so
+    -- mistakes (short stock, no recipe…) show at once instead of at approval
+    SELECT w.branch_id INTO br FROM public.warehouses w
+    WHERE w.id = nullif(p_payload->'batches'->0->>'raw_warehouse_id', '')::uuid AND w.organization_id = org;
+    IF br IS NULL THEN RAISE EXCEPTION 'Store not found' USING ERRCODE = '23514'; END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_payload->'batches') b
+               JOIN public.warehouses w ON w.id = nullif(b->>'raw_warehouse_id', '')::uuid
+               WHERE w.branch_id <> br) THEN
+      RAISE EXCEPTION 'All batches of a day belong to one branch' USING ERRCODE = '23514';
+    END IF;
+    IF NOT public.has_permission_at('production.create', br, NULL) THEN
+      RAISE EXCEPTION 'You can''t record production at this branch' USING ERRCODE = '42501';
+    END IF;
+    BEGIN
+      PERFORM set_config('mois.approved_change', 'on', true);
+      PERFORM public.record_production_batches(p_payload);
+      RAISE EXCEPTION USING ERRCODE = 'P0042', MESSAGE = 'mois:production-day-checked';
+    EXCEPTION WHEN SQLSTATE 'P0042' THEN
+      PERFORM set_config('mois.approved_change', '', true);
+    END;
+  ELSIF p_kind = 'purchase' THEN
+    -- goods + purchase in one, dated earlier: whoever may record purchases
+    -- AND correct stock at that store (an earlier date is a correction)
+    wh := nullif(p_payload->'receipt'->>'warehouse_id', '')::uuid;
+    SELECT branch_id INTO br FROM public.warehouses WHERE id = wh AND organization_id = org;
+    IF br IS NULL THEN RAISE EXCEPTION 'Store not found' USING ERRCODE = '23514'; END IF;
+    IF coalesce(p_payload->'receipt'->>'type', '') <> 'receipt' THEN
+      RAISE EXCEPTION 'A purchase records a receipt' USING ERRCODE = '23514';
+    END IF;
+    IF NOT public.has_permission_at('procurement.receive', br, wh) THEN
+      RAISE EXCEPTION 'You can''t record purchases at this store' USING ERRCODE = '42501';
+    END IF;
+    -- 153: whoever records purchases may ask; the branch manager approves (no longer needs stock rights to ask)
+  ELSIF p_kind IN ('stock_movement', 'stock_reversal', 'stock_import') THEN
+    -- the store decides the branch; never trust the caller's branch
+    wh := CASE p_kind
+            WHEN 'stock_movement' THEN nullif(p_payload->>'warehouse_id', '')::uuid
+            WHEN 'stock_reversal' THEN (SELECT warehouse_id FROM public.inventory_movements
+                                        WHERE id = nullif(p_payload->>'movement_id', '')::uuid AND organization_id = org)
+            ELSE nullif(p_payload->'batch'->'movements'->0->>'warehouse_id', '')::uuid END;
+    SELECT branch_id INTO br FROM public.warehouses WHERE id = wh AND organization_id = org;
+    IF br IS NULL THEN RAISE EXCEPTION 'Store not found' USING ERRCODE = '23514'; END IF;
+    IF p_kind = 'stock_import' AND EXISTS (
+         SELECT 1 FROM jsonb_array_elements(p_payload->'batch'->'movements') m
+         WHERE (SELECT branch_id FROM public.warehouses WHERE id = nullif(m->>'warehouse_id', '')::uuid) IS DISTINCT FROM br) THEN
+      RAISE EXCEPTION 'One import goes to one branch' USING ERRCODE = '23514';
+    END IF;
+    IF p_kind = 'stock_movement' AND p_payload->>'type' = 'count' THEN
+      IF NOT public.has_permission_at('inventory.count', br, wh) THEN
+        RAISE EXCEPTION 'You can''t count stock at this store' USING ERRCODE = '42501';
+      END IF;
+    ELSIF NOT public.has_permission_at('inventory.adjust', br, wh) THEN
+      RAISE EXCEPTION 'You can''t correct stock at this store' USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'Unknown kind of change' USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.pending_changes (organization_id, branch_id, kind, summary, payload, requested_by)
+  VALUES (org, br, p_kind, btrim(p_summary), p_payload, auth.uid())
+  RETURNING id INTO new_id;
+  -- 158 (2026-12-09, the user): a production day dated within the branch's days (free_edit_days, 3 by default) is
+  -- recorded at once by whoever may record production — no approval
+  IF p_kind = 'production_day'
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_payload->'batches') x WHERE NOT public.free_edit_ok(br, (x->>'batch_date')::date)) THEN
+    PERFORM set_config('mois.approved_change', 'on', true);
+    PERFORM public.record_production_batches(p_payload);
+    PERFORM set_config('mois.approved_change', '', true);
+    UPDATE public.pending_changes SET status = 'approved', decided_by = auth.uid(), decided_at = now(),
+           decision_note = 'Within the days a recent date is entered without approval' WHERE id = new_id;
+    RETURN new_id;
+  END IF;
+  -- 153: the branch manager's (or a director's) own entry needs no approval — it is approved and recorded at once
+  IF p_kind NOT IN ('price', 'color_rule') AND public.has_permission_at('inventory.adjust', br, NULL) THEN
+    done := public.decide_change(new_id, true, NULL);
+    IF coalesce(done->>'status', '') <> 'approved' THEN
+      RAISE EXCEPTION '%', coalesce(done->>'error', 'It could not be recorded') USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN new_id;
+END;
+$function$;

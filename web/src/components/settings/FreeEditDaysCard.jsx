@@ -6,7 +6,7 @@ import { dbErrorMessage } from '../../lib/masterData';
 import NumberInput from '../NumberInput';
 
 /*
- * How long after entering a purchase or expense a secretary may still correct it without approval (158,
+ * How many days after its own date a purchase or expense may be corrected, or production entered, without approval (158,
  * 2026-12-09, the user) — per branch, 3 days unless the branch manager sets otherwise. After that, a secretary's
  * change waits for the branch manager in Approvals.
  */
@@ -40,7 +40,7 @@ export default function FreeEditDaysCard() {
     <section className="card">
       <div className="card-header"><h2 className="card-title">Corrections without approval</h2></div>
       <div className="card-body">
-        <p className="pl-help" style={{ marginTop: 0 }}>A secretary may correct a purchase or expense for this many days after entering it. After that, the change waits for the branch manager.</p>
+        <p className="pl-help" style={{ marginTop: 0 }}>For this many days after its date, a purchase or expense is corrected, and production is entered, without approval. Older than that, a secretary's change waits for the branch manager.</p>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         {saved && <div className="alert alert-success" role="status">{saved}</div>}
         {days === null ? <span className="skeleton" /> : shown.map(b => {

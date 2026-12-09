@@ -421,7 +421,15 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
   // An earlier date is a stock correction: someone who isn't an org admin sends the day for approval (044)
   const viaApproval = date < today && !canManage('inventory.adjust');
   // 153 (2026-12-08): the branch manager's own earlier date needs no approval — recorded at once (through the same path)
-  const needsOK = viaApproval && !canAt('inventory.adjust', branchId, null);
+  // 158 (2026-12-09, the user): a date within the branch's days (3 by default) is entered at once too
+  const [freeDays, setFreeDays] = useState(3);
+  useEffect(() => {
+    if (!branchId) return;
+    supabase.from('branches').select('free_edit_days').eq('id', branchId).maybeSingle()
+      .then(({ data, error: e }) => { if (!e && data?.free_edit_days != null) setFreeDays(Number(data.free_edit_days)); });
+  }, [branchId]);
+  const daysBack = Math.round((new Date(today + 'T00:00:00Z') - new Date(date + 'T00:00:00Z')) / 864e5);
+  const needsOK = viaApproval && !canAt('inventory.adjust', branchId, null) && daysBack > freeDays;
 
   async function saveDay() {
     setError('');
