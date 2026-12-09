@@ -387,6 +387,22 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
   // last week's summary as written (imported from the sheet, or edited here) — or worked out from the records
   const [sheetLW, setSheetLW] = useState(request?.last_week?.rows ?? null);
   const fig = weekOf(week);
+  // by default, last week's spending is last week's request as it was asked (2026-12-09, the user) — when nothing
+  // was recorded from the weekly cash for that week and nothing was typed or imported; edit it, or Import Excel
+  // instead. Filled once per report date, so "Use MOIS records" is not undone.
+  const prefilledFor = useRef(null);
+  useEffect(() => {
+    if (!editable || sheetLW?.length || prefilledFor.current === week) return;
+    const f = weekOf(week);
+    if (!f || f.first || (f.lines || []).length) return;
+    const prev = data.requests.find(r => r.week_ending === addDays(week, -7) && !['cancelled', 'rejected'].includes(r.status));
+    const ls = [...(prev?.lines || [])].filter(l => String(l.description ?? '').trim() && Number(l.amount) > 0);
+    if (!ls.length) return;
+    prefilledFor.current = week;
+    const start = addDays(week, -7);
+    setSheetLW(withCats(storeRows({ date: start, opening: f.opening, sent: f.sent,
+      items: ls.map(l => ({ date: start, description: l.description, qty: l.quantity ?? '', cash_out: Number(l.amount), category_id: l.category_id || '' })) })));
+  }, [week, editable, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const lwRows = useMemo(() => {
     if (sheetLW?.length) return sheetRows(sheetParts(sheetLW));
     if (fig && !fig.first) return sheetRows({ date: addDays(week, -7), opening: fig.opening, sent: fig.sent, items: fig.lines.map(l => ({ date: l.date, description: l.description, qty: l.qty, cash_out: l.amount, category_id: l.category_id ?? '' })) });
