@@ -649,13 +649,14 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
               </div>
             </div>
             <div className="pl-inputs">
-              <label className="pl-field">
-                <span className="pl-label">Cement bags</span>
-                <NumberInput id="pl-bags" step="any" min="0" className="pl-num pl-num-lg" placeholder="0" value={form.bags} onChange={e => set({ bags: e.target.value })} />
-              </label>
+              {/* Counted pcs first, Cement bags second (2026-12-09, the user — PC and phone/tablet) */}
               <label className="pl-field is-key">
                 <span className="pl-label">Counted pcs</span>
                 <NumberInput step="1" min="0" className="pl-num pl-num-lg" placeholder="0" value={form.pieces} onChange={e => set({ pieces: e.target.value })} />
+              </label>
+              <label className="pl-field">
+                <span className="pl-label">Cement bags</span>
+                <NumberInput id="pl-bags" step="any" min="0" className="pl-num pl-num-lg" placeholder="0" value={form.bags} onChange={e => set({ bags: e.target.value })} />
               </label>
               <div className="pl-field">
                 <span className="pl-label">Average</span>
