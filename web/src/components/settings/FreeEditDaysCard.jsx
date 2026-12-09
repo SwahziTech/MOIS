@@ -40,7 +40,7 @@ export default function FreeEditDaysCard() {
     <section className="card">
       <div className="card-header"><h2 className="card-title">Corrections without approval</h2></div>
       <div className="card-body">
-        <p className="pl-help" style={{ marginTop: 0 }}>For this many days after its date, a purchase or expense is corrected, and production is entered, without approval. Older than that, a secretary's change waits for the branch manager.</p>
+        <p className="pl-help" style={{ marginTop: 0, whiteSpace: 'normal' }}>For this many days after its date, a purchase or expense is corrected, and production is entered, without approval. Older than that, a secretary's change waits for the branch manager.</p>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         {saved && <div className="alert alert-success" role="status">{saved}</div>}
         {days === null ? <span className="skeleton" /> : shown.map(b => {
