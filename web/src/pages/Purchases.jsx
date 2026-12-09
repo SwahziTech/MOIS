@@ -21,6 +21,7 @@ import { Embedded } from '../lib/urlTab';
 import ExpenseModal from '../components/purchases/ExpenseModal';
 import PowerMetersCard from '../components/settings/PowerMetersCard';
 import OverheadCategoriesCard from '../components/settings/OverheadCategoriesCard';
+import FreeEditDaysCard from '../components/settings/FreeEditDaysCard';
 import ElectricityPanel, { BuyModal } from '../components/purchases/ElectricityPanel';
 import { RequestsPanel, PayPurchaseModal } from '../components/purchases/ProcurementPanels';
 import ItemHistoryModal from '../components/inventory/ItemHistory';
@@ -632,6 +633,7 @@ export default function Purchases({ section = 'purchases' }) {
       {expSettings && (
         <Modal title="Purchases & expenses settings" onClose={() => setExpSettings(false)} size="lg"
           footer={<button type="button" className="btn btn-outline" onClick={() => setExpSettings(false)}>Close</button>}>
+          <FreeEditDaysCard />
           <PowerMetersCard />
           <OverheadCategoriesCard onChanged={load} />
         </Modal>

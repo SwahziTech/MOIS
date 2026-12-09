@@ -1,10 +1,46 @@
 -- ============================================================
 -- 158 — editing purchases and expenses up the chain (2026-12-09, the user)
---   A secretary's edit of a recorded purchase or expense (amounts and prices; date, supplier, category; what was
+--   Within a few days of being entered (branches.free_edit_days, 3 by default, set by the branch manager in Procurement ⚙),
+--   a secretary corrects a purchase or expense at once (2026-12-09, the user).
+--   After that, a secretary's edit of a recorded purchase or expense (amounts and prices; date, supplier, category; what was
 --   paid) waits for the branch manager in Approvals; the branch manager's (or a director's) edit applies at once.
 --   edit_purchase / edit_expense do the right one and say which: { applied } or { queued }. update_purchase /
 --   update_expense now apply only for the BM / directors, or when an edit is approved.
 -- ============================================================
+
+-- the branch's days a recorded purchase / expense may be corrected without approval
+ALTER TABLE public.branches ADD COLUMN IF NOT EXISTS free_edit_days integer NOT NULL DEFAULT 3;
+ALTER TABLE public.branches DROP CONSTRAINT IF EXISTS branches_free_edit_days_check;
+ALTER TABLE public.branches ADD CONSTRAINT branches_free_edit_days_check CHECK (free_edit_days BETWEEN 0 AND 60);
+
+-- entered recently enough, at this branch, to be corrected without approval
+CREATE OR REPLACE FUNCTION public.free_edit_ok(p_branch uuid, p_entered timestamptz)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p_entered >= now() - make_interval(days => coalesce((SELECT free_edit_days FROM public.branches WHERE id = p_branch), 3))
+$$;
+GRANT EXECUTE ON FUNCTION public.free_edit_ok(uuid, timestamptz) TO authenticated;
+
+-- the branch manager (or a director) sets it for their branch
+CREATE OR REPLACE FUNCTION public.set_free_edit_days(p_branch uuid, p_days integer)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.branches WHERE id = p_branch AND organization_id = public.get_my_org_id()) THEN RAISE EXCEPTION 'Branch not found' USING ERRCODE = '23514'; END IF;
+  IF NOT public.has_permission_at('procurement.approve', p_branch, NULL) THEN RAISE EXCEPTION 'Only the branch manager or a director sets this' USING ERRCODE = '42501'; END IF;
+  IF p_days IS NULL OR p_days < 0 OR p_days > 60 THEN RAISE EXCEPTION 'Between 0 and 60 days' USING ERRCODE = '23514'; END IF;
+  UPDATE public.branches SET free_edit_days = p_days WHERE id = p_branch;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.set_free_edit_days(uuid, integer) FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.set_free_edit_days(uuid, integer) TO authenticated;
 
 ALTER TABLE public.pending_changes DROP CONSTRAINT IF EXISTS pending_changes_kind_check;
 ALTER TABLE public.pending_changes ADD CONSTRAINT pending_changes_kind_check
@@ -27,7 +63,8 @@ BEGIN
   SELECT * INTO pu FROM public.purchases WHERE id = p_id AND organization_id = org FOR UPDATE;
   IF NOT FOUND OR pu.status <> 'recorded' THEN RAISE EXCEPTION 'Purchase not found' USING ERRCODE = '23514'; END IF;
   -- 158: a secretary's edit goes to the branch manager (edit_purchase); only the BM / directors, or an approved edit, change it here
-  IF NOT (public.has_permission_at('procurement.approve', pu.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on') THEN
+  IF NOT (public.has_permission_at('procurement.approve', pu.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on'
+          OR (public.free_edit_ok(pu.branch_id, pu.created_at) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id))) THEN
     RAISE EXCEPTION 'Your change goes to the branch manager for approval' USING ERRCODE = '42501';
   END IF;
   IF NOT public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id) AND coalesce(current_setting('mois.approved_change', true), '') <> 'on' THEN
@@ -80,7 +117,8 @@ BEGIN
   SELECT * INTO ex FROM public.expenses WHERE id = p_id AND organization_id = public.get_my_org_id() FOR UPDATE;
   IF NOT FOUND OR ex.status <> 'recorded' THEN RAISE EXCEPTION 'Expense not found' USING ERRCODE = '23514'; END IF;
   -- 158: a secretary's edit goes to the branch manager (edit_expense); only the BM / directors, or an approved edit, change it here
-  IF NOT (public.has_permission_at('procurement.approve', ex.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on') THEN
+  IF NOT (public.has_permission_at('procurement.approve', ex.branch_id, NULL) OR coalesce(current_setting('mois.approved_change', true), '') = 'on'
+          OR (public.free_edit_ok(ex.branch_id, ex.created_at) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL))) THEN
     RAISE EXCEPTION 'Your change goes to the branch manager for approval' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO f FROM public.expense_fields(p, ex.branch_id);
@@ -236,7 +274,9 @@ DECLARE pu public.purchases; rid uuid;
 BEGIN
   SELECT * INTO pu FROM public.purchases WHERE id = p_id AND organization_id = public.get_my_org_id();
   IF NOT FOUND THEN RAISE EXCEPTION 'Purchase not found' USING ERRCODE = '23514'; END IF;
-  IF public.has_permission_at('procurement.approve', pu.branch_id, NULL) THEN
+  -- the BM / directors, or anyone who records purchases within the branch's days of it being entered: at once
+  IF public.has_permission_at('procurement.approve', pu.branch_id, NULL)
+     OR (public.free_edit_ok(pu.branch_id, pu.created_at) AND public.has_permission_at('procurement.receive', pu.branch_id, pu.warehouse_id)) THEN
     PERFORM public.update_purchase(p_id, p);
     RETURN jsonb_build_object('applied', true);
   END IF;
@@ -271,7 +311,9 @@ DECLARE ex public.expenses; rid uuid;
 BEGIN
   SELECT * INTO ex FROM public.expenses WHERE id = p_id AND organization_id = public.get_my_org_id() AND status = 'recorded';
   IF NOT FOUND THEN RAISE EXCEPTION 'Expense not found' USING ERRCODE = '23514'; END IF;
-  IF public.has_permission_at('procurement.approve', ex.branch_id, NULL) THEN
+  -- the BM / directors, or anyone who records expenses within the branch's days of it being entered: at once
+  IF public.has_permission_at('procurement.approve', ex.branch_id, NULL)
+     OR (public.free_edit_ok(ex.branch_id, ex.created_at) AND public.has_permission_at('procurement.receive', ex.branch_id, NULL)) THEN
     PERFORM public.update_expense(p_id, p);
     RETURN jsonb_build_object('applied', true);
   END IF;
