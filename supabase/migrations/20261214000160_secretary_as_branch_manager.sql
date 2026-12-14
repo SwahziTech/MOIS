@@ -12,20 +12,26 @@
 --   inventory.count, inventory.issue, inventory.transfer — stock forms (back-dated ones still go for approval)
 --   production.plan     — production orders
 --   finance.view        — cash flow
---   products.edit (159) now also covers product categories and the colours list (secretary only:
---   those were company-admin only, branch managers included).
+--   sales.discount      — a discount on a sale, with a reason (the user: yes)
+--   products.edit (159) now also covers product categories and the colours list — and the branch
+--   manager gets products.edit too (the user: yes; categories and colours were company-admin only).
 --
 -- NOT given (approvals stay with the branch manager / directors):
 --   inventory.adjust (approves waiting changes and records one's own at once — 153), procurement.approve,
 --   payroll.approve, cash.branch_approve.
--- Left for the user to decide: sales.discount, users.invite.
+-- Also not given (the user: no): users.invite; stock correction requests (adjust / opening / reversal).
 -- ============================================================
 
 INSERT INTO public.role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM public.roles r JOIN public.permissions p
   ON p.code IN ('products.manage', 'materials.view', 'materials.manage', 'inventory.count', 'inventory.issue',
-                'inventory.transfer', 'production.plan', 'finance.view')
+                'inventory.transfer', 'production.plan', 'finance.view', 'sales.discount')
 WHERE r.is_system_role AND r.name = 'secretary'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM public.roles r JOIN public.permissions p ON p.code = 'products.edit'
+WHERE r.is_system_role AND r.name = 'branch_manager'
 ON CONFLICT DO NOTHING;
 
 UPDATE public.permissions
