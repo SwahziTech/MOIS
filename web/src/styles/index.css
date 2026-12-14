@@ -3457,7 +3457,13 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 @media (pointer: coarse) { table.pc td.date-repeat, table.pc td.date-repeat * { color: inherit !important; } }
 
 /* Payroll › a person's month: the two halves side by side (2026-12-14) */
-.pp-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.pp-halves, .pp-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.pp-month { gap: 10px; }
+.pp-month .pp-table th, .pp-month .pp-table td { padding: 4px 10px; }
+.pp-month .pp-table .pp-amt { width: 8rem; padding: 2px 8px; min-height: 0; height: 30px; }
+.pp-month .pp-note { padding: 4px 8px; min-height: 0; height: 30px; }
+.pp-totals { border: 1px solid var(--border); border-radius: 6px; padding: 6px; gap: 6px; }
+.pp-totals .pp-table { border: 0; }
 .pp-half { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pp-half-title { text-align: left; }
 .pp-half-title > span { display: block; text-transform: none; letter-spacing: 0; }
@@ -3466,7 +3472,9 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .pp-amt-wrap { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
 .pp-table .pp-amt { width: 9rem; margin-left: auto; padding: 4px 8px; text-align: right; }
 .pp-note { width: 100%; }
-@media (max-width: 640px) { .pp-halves, .pp-facts { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .pp-halves, .pp-facts, .pp-totals { grid-template-columns: 1fr; } }
 .pp-table td.num { white-space: nowrap; }
 .pp-table tr.pp-sub td { border-top: 1px solid var(--border); }
 .pp-table tr.pp-group td { padding-top: 12px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.pp-box { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.pp-box .pp-table, .pp-totals .pp-table { border: 0; border-radius: 0; align-self: start; }

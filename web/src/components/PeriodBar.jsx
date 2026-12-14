@@ -51,7 +51,7 @@ export default function PeriodBar({ value, onChange, today, extra = [], range = 
  * or pay periods (casual pay sheets): ‹ › step through the list, the name and its dates, a
  * button back to the newest, the dropdown on the right. options: [{ value, label, note }], newest first.
  */
-export function StepBar({ options, value, onChange, nowLabel = 'This month', className = '' }) {
+export function StepBar({ options, value, onChange, nowLabel = 'This month', className = '', children }) {
   const at = options.findIndex(o => o.value === value);
   const cur = options[at];
   return (
@@ -60,6 +60,7 @@ export function StepBar({ options, value, onChange, nowLabel = 'This month', cla
       <button type="button" className="dd-step" aria-label="Later" disabled={at <= 0} onClick={() => onChange(options[at - 1].value)}><ChevronRight size={18} /></button>
       <span><strong>{cur?.label ?? '—'}</strong>{cur?.note ? ` · ${cur.note}` : ''}</span>
       {at > 0 && <button type="button" className="btn btn-outline btn-sm dd-reset" onClick={() => onChange(options[0].value)}>{nowLabel}</button>}
+      {children}   {/* page buttons that belong beside the period (e.g. payroll sheets) */}
       <select className="form-input dd-select" aria-label="Period" value={value} onChange={e => onChange(e.target.value)}>
         {options.map(o => <option key={o.value} value={o.value}>{o.label}{o.note ? ` · ${o.note}` : ''}</option>)}
       </select>
