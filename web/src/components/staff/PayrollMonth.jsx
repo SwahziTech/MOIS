@@ -20,6 +20,21 @@ const payeMonthly = (taxable, bands) => {
   const b = [...(bands || [])].map(x => ({ from: n(x.from), rate: n(x.rate) })).sort((x, y) => x.from - y.from);
   return b.reduce((t, x, i) => t + Math.max(Math.min(Math.max(taxable, 0), b[i + 1]?.from ?? Infinity) - x.from, 0) * x.rate / 100, 0);
 };
+/*
+ * The month in full (2026-12-14, the user): the whole salary as if every remaining day is attended,
+ * less the compulsory deductions (NSSF, PAYE) and the other ones (absence so far, typed deductions,
+ * loans taken back) = take-home pay; less the salary advance paid = the balance at the month end.
+ * add2/ded1/ded2: the allowance and deductions as typed, so the window works it out live.
+ */
+const r_lastDone = (last, byId) => !!last && byId[last.sheet_id]?.status !== 'draft';
+function monthPay(r, add2 = r.additions, ded1 = r.other1, ded2 = r.other2) {
+  const left1 = Math.max(r.firstBase + r.ot1 + r.add1 - ded1 - r.loans1, 0);   // the salary advance handed over
+  const gross = n(r.salary) + r.add1 + add2 + r.ot1 + r.ot2;
+  const compulsory = r.nssf + r.paye;
+  const others = r.absence + ded1 + ded2 + r.loans1 + r.loans2;
+  const takeHome = gross - compulsory - others;
+  return { left1, gross, compulsory, others, total: compulsory + others, takeHome, raw: takeHome - left1 };
+}
 const SHEET_STATUS = { draft: 'Draft', approved: 'Approved', paid: 'Paid' };
 
 /** where a payment stands: paid, approved, or due (by its date or already) */
@@ -49,12 +64,13 @@ export default function PayrollMonth({ staff, today, money, currency, canRecord,
 
   async function load() {
     setError('');
-    const [sh, at, cfg, ra, pa] = await Promise.all([
+    const [sh, at, cfg, ra, pa, ho] = await Promise.all([
       supabase.from('pay_sheets').select('*').neq('status', 'void').neq('cycle', 'weekly').gte('period_start', from).lte('period_start', to).order('period_start'),
       supabase.from('staff_attendance').select('staff_id, day_fraction, work_date').gte('work_date', from).lte('work_date', to),
       supabase.from('payroll_settings').select('*').maybeSingle(),
       supabase.from('statutory_rates').select('rate, effective_from').eq('code', 'nssf_employee').eq('status', 'active').lte('effective_from', to).order('effective_from', { ascending: false }).limit(1),
       supabase.from('statutory_rates').select('bands, effective_from').eq('code', 'paye').eq('status', 'active').lte('effective_from', to).order('effective_from', { ascending: false }).limit(1),
+      supabase.from('public_holidays').select('day').gte('day', from).lte('day', to),
     ]);
     if (sh.error || at.error) { console.error(sh.error || at.error); setError("We couldn't load payroll."); setD({ sheets: [], lines: [], days: {}, days1: {}, overtime: {}, overtime1: {}, pct: 50, nssf: 0 }); return; }
     const ot = await supabase.from('staff_overtime').select('staff_id, amount, work_date').eq('status', 'recorded').gte('work_date', from).lte('work_date', to);
@@ -71,7 +87,18 @@ export default function PayrollMonth({ staff, today, money, currency, canRecord,
       days[a.staff_id] = (days[a.staff_id] || 0) + n(a.day_fraction);
       if (a.work_date <= `${month}-15`) days1[a.staff_id] = (days1[a.staff_id] || 0) + n(a.day_fraction);
     }
-    setD({ sheets: sh.data || [], lines: li.data || [], days, days1, overtime, overtime1, pct: n(cfg.data?.first_half_pct ?? 50), nssf: n(ra.data?.[0]?.rate),
+    // this month's working days (no rest day, no public holiday — as month_work_days, 155), and how many have passed:
+    // today counts once anyone's attendance for today is in
+    const hol = new Set((ho.data || []).map(h => h.day));
+    const markedToday = (at.data || []).some(a => a.work_date === today);
+    let mwd = 0; let elapsed = 0;
+    for (let x = new Date(`${from}T00:00:00Z`); x.toISOString().slice(0, 10) <= to; x.setUTCDate(x.getUTCDate() + 1)) {
+      const ds = x.toISOString().slice(0, 10);
+      if (x.getUTCDay() === restDay || hol.has(ds)) continue;
+      mwd += 1;
+      if (ds < today || (ds === today && markedToday)) elapsed += 1;
+    }
+    setD({ sheets: sh.data || [], lines: li.data || [], days, days1, overtime, overtime1, mwd: Math.max(mwd, 1), elapsed, pct: n(cfg.data?.first_half_pct ?? 50), nssf: n(ra.data?.[0]?.rate),
       payeBands: pa.data?.[0]?.bands ?? null, byDays: (cfg.data?.month_pay_basis ?? 'attendance') !== 'salary' });
   }
   useEffect(() => { setD(null); load(); }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,19 +128,26 @@ export default function PayrollMonth({ staff, today, money, currency, canRecord,
       const nssf = last ? n(last.nssf_employee) : statutory && salary != null ? n(salary) * d.nssf / 100 : 0;
       // PAYE on the full salary less NSSF (155) — worked out here until the month-end sheet is made
       const paye = last ? n(last.paye) : statutory && salary != null && d.payeBands ? Math.round(payeMonthly(n(salary) - nssf, d.payeBands)) : 0;
-      // earned as the month end works it out (155): days × take-home ÷ working days, NSSF and PAYE on top
-      const earned = last ? n(last.base) : salary == null ? 0 : !d.byDays ? n(salary) : days * (n(salary) - nssf - paye) / workDays + nssf + paye;
+      // earned so far as the month end works it out (155): days × take-home ÷ working days, NSSF and PAYE on top
+      const perDay = salary == null ? 0 : (n(salary) - nssf - paye) / d.mwd;
+      const earned = last ? n(last.base) : salary == null ? 0 : !d.byDays ? n(salary) : days * perDay + nssf + paye;
+      // absence: working days gone by and not attended (the whole month once it is over), at the day's take-home
+      const monthOver = month < today.slice(0, 7);
+      const absentDays = !d.byDays || salary == null ? 0 : Math.max((monthOver ? d.mwd : d.elapsed) - days, 0);
+      const absence = absentDays * perDay;
+      const add1 = n(first?.additions);
       const additions = n(last?.additions); const other2 = n(last?.deductions); const loans2 = n(last?.advance_deductions);
       const ot2 = last ? n(last.overtime) : Math.max((d.overtime[s.id] || 0) - ot1, 0);
       const advanced = last ? n(last.first_payment) : firstBase;   // the salary already paid on the 15th
-      const gross = earned + additions + ot2;
-      const raw = gross - nssf - paye - other2 - loans2 - advanced;
-      return { s, salary, days, days1, days2: days - days1, earned, gross, additions, overtime: ot1 + ot2, ot1, ot2, nssf, paye,
+      const base = { salary, firstBase, ot1, ot2, add1, additions, nssf, paye, absence, other1, other2, loans1, loans2 };
+      const mp = monthPay(base);
+      const done = monthOver || (!!r_lastDone(last, byId));   // final: the month is over, or the month end approved / paid
+      return { s, ...base, days, days1, days2: days - days1, earned, absentDays, mwd: d.mwd, gross: mp.gross, takeHome: mp.takeHome, overtime: ot1 + ot2, ot1, ot2, nssf, paye,
         other: other1 + other2, other1, other2, loans: loans1 + loans2, loans1, loans2, advanced, firstBase, first, last,
         firstSheet: first && byId[first.sheet_id], lastSheet: last && byId[last.sheet_id], firstAmt,
-        // final once the month-end sheet is made or the month is over; before that the balance is "so far"
-        final: !!last || month < today.slice(0, 7),
-        balance: last ? n(last.amount) : Math.max(raw, 0), overpaid: raw < 0 && (!!last || month < today.slice(0, 7)) ? -raw : 0 };
+        // until then the balance is what is expected if every remaining day is attended
+        final: done,
+        balance: last && byId[last.sheet_id].status !== 'draft' ? n(last.amount) : Math.max(mp.raw, 0), overpaid: done && mp.raw < 0 ? -mp.raw : 0 };
     }).filter(Boolean).filter(r => !q || `${r.s.full_name} ${r.s.job_title ?? ''}`.toLowerCase().includes(q))
       .sort((a, b) => {
         const byName = a.s.full_name.localeCompare(b.s.full_name);
@@ -225,10 +259,10 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, workDays, firstDue,
   const ded1 = edit1 ? n(f1.deductions) : r.other1;
   const add2 = edit2 ? n(f2.additions) : r.additions;
   const ded2 = edit2 ? n(f2.deductions) : r.other2;
-  const left1 = r.firstBase + r.ot1 + n(r.first?.additions) - ded1 - r.loans1;
-  const left2 = r.earned + add2 + r.ot2 - r.nssf - r.paye - ded2 - r.loans2 - r.advanced;
+  const mp = monthPay(r, add2, ded1, ded2);
+  const left1 = mp.left1; const left2 = mp.raw;
   const s1 = r.first || r.firstBase ? standing(r.firstSheet, firstDue, today) : { text: 'None recorded', cls: 'text-muted' };
-  const s2 = !r.final ? { text: 'So far — grows with each day attended', cls: 'text-muted' }
+  const s2 = !r.final ? { text: 'Expected if every remaining day is attended', cls: 'text-muted' }
     : left2 < 0 ? { text: `Overpaid ${amt(-left2)}`, cls: 'text-warning' } : standing(r.lastSheet, lastDue, today);
   const mon = monthName(month).split(' ')[0].slice(0, 3);
   const endDay = Number(lastDue.slice(8, 10));
@@ -242,6 +276,9 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, workDays, firstDue,
     <tr key="note"><td colSpan={2}><input className="form-input pp-note" placeholder="Note — what the deduction is for" value={form.note} onChange={e => set({ ...form, note: e.target.value })} /></td></tr>);
   const title = (name, st) => (
     <thead><tr><th colSpan={2} className="pp-half-title"><span>{name}</span><span className={st.cls}>{st.text}</span></th></tr></thead>);
+  const sub = (label, v, minus = false, strong = false) => (
+    <tr key={label} className="pp-sub"><td>{strong ? <strong>{label}</strong> : label}</td><td className="num">{strong ? <strong>{minus && n(v) ? '− ' : ''}{amt(v)}</strong> : <>{minus && n(v) ? '− ' : ''}{amt(v)}</>}</td></tr>);
+  const group = label => <tr key={label} className="pp-group"><td colSpan={2}>{label}</td></tr>;
   const shut = sh => sh && sh.status !== 'draft' ? <p className="pl-help">This payment is {sh.status}, so it no longer changes.</p> : null;
   return (
     <Modal title={`${r.s.full_name} — ${monthName(month)}`} onClose={onClose} size="lg"
@@ -252,7 +289,7 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, workDays, firstDue,
         <button type="button" className="btn btn-outline" onClick={onClose}>Close</button></>}>
       <div className="modal-form">
         <p className="text-sm">{[r.s.job_title, r.salary == null ? 'Salary not set' : `Salary ${money(Math.round(n(r.salary)))} a month`,
-          `${r.days} of ${workDays} days attended`, r.s.nssf_no && `NSSF no. ${r.s.nssf_no}`].filter(Boolean).join(' · ')}</p>
+          `${r.days} of ${r.mwd} days attended`, r.s.nssf_no && `NSSF no. ${r.s.nssf_no}`].filter(Boolean).join(' · ')}</p>
         <div className="pp-halves">
           <section className="pp-half">
             <table className="pp-table">
@@ -274,16 +311,26 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, workDays, firstDue,
             <table className="pp-table">
               {title(`Month end · 16–${endDay} ${mon}`, s2)}
               <tbody>
-                <tr><td>Days attended</td><td className="num">{r.days2 || '—'}</td></tr>
-                {line(r.final ? 'Earned (days attended in the month)' : 'Earned so far (days attended)', r.earned, { always: true, help: 'Days attended × take-home ÷ working days, with NSSF and PAYE on top' })}
+                <tr><td>Days attended (month)</td><td className="num">{r.days} of {r.mwd}</td></tr>
+                {line('Salary (whole month)', r.salary, { always: true })}
                 {edit2 ? input(f2, setF2, 'additions', 'Allowance') : line('Allowance', r.additions)}
-                {line('Overtime', r.ot2)}
+                {line('Allowance (on the salary advance)', r.add1)}
+                {line('Overtime', r.ot1 + r.ot2)}
+                {sub('Gross pay', mp.gross)}
+                {group('Compulsory deductions')}
                 {line(`NSSF (${nssfPct}% of salary)`, r.nssf, { always: true, minus: true })}
                 {line('PAYE', r.paye, { always: true, minus: true, help: 'On the full salary less NSSF' })}
+                {sub('Total compulsory', mp.compulsory, true)}
+                {group('Other deductions')}
+                {line(`Absence${r.absentDays ? ` (${+r.absentDays.toFixed(2)} day${r.absentDays === 1 ? '' : 's'})` : ''}`, r.absence, { always: true, minus: true, help: 'Working days gone by and not attended, at the day\'s take-home pay' })}
                 {edit2 ? input(f2, setF2, 'deductions', 'Other deductions', true) : line(`Other deductions${r.last?.note ? ` (${r.last.note})` : ''}`, r.other2, { minus: true })}
                 {edit2 && noteRow(f2, setF2)}
-                {line('Advance / loan taken back', r.loans2, { minus: true })}
-                {line('Salary advance (paid on the 15th)', r.advanced, { minus: true })}
+                {line(`Taken from the salary advance${r.first?.note ? ` (${r.first.note})` : ''}`, ded1, { minus: true })}
+                {line('Advance / loan taken back', r.loans1 + r.loans2, { minus: true })}
+                {sub('Total other', mp.others, true)}
+                {sub('Total deductions', mp.total, true, true)}
+                {sub('Take-home pay', mp.takeHome, false, true)}
+                {line('Salary advance paid', left1, { always: true, minus: true })}
               </tbody>
               <tfoot><tr><td><strong>Balance</strong></td><td className="num"><strong>{amt(Math.max(left2, 0))}</strong></td></tr></tfoot>
             </table>

@@ -3468,3 +3468,5 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .pp-note { width: 100%; }
 @media (max-width: 640px) { .pp-halves, .pp-facts { grid-template-columns: 1fr; } }
 .pp-table td.num { white-space: nowrap; }
+.pp-table tr.pp-sub td { border-top: 1px solid var(--border); }
+.pp-table tr.pp-group td { padding-top: 12px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
