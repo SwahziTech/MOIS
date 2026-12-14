@@ -18,8 +18,8 @@ const LOAD_ERROR = "We couldn't load this page. Please try again.";
  * categories, recipes and prices reference these colours by id.
  */
 export default function Colours() {
-  const { organization, canManage } = useAuth();
-  const canWrite = canManage('products.manage');
+  const { organization, canManage, can } = useAuth();
+  const canWrite = canManage('products.manage') || can('products.edit');   // company admins, the secretary (160)
   const [colours, setColours] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');

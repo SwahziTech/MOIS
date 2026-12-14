@@ -21,8 +21,8 @@ const LAYOUTS = { colored: 'By colour', plain: 'Single price' };
  * cannot be deactivated.
  */
 export default function Categories() {
-  const { organization, canManage } = useAuth();
-  const canWrite = canManage('products.manage');
+  const { organization, canManage, can } = useAuth();
+  const canWrite = canManage('products.manage') || can('products.edit');   // company admins, the secretary (160)
   const [categories, setCategories] = useState([]);
   const [palette,    setPalette]    = useState([]);
   const [units,      setUnits]      = useState([]);
