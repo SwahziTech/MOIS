@@ -270,12 +270,15 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, firstDue, lastDue, 
   const line = (label, v, { always = false, minus = false, help, strong = false } = {}) => (always || n(v)
     ? <tr key={label} className={strong ? 'pp-sub' : undefined}><td title={help}>{strong ? <strong>{label}</strong> : label}</td>
         <td className="num">{(t => (strong ? <strong>{t}</strong> : t))(n(v) ? `${minus ? '− ' : ''}${amt(v)}` : '—')}</td></tr> : null);
-  const input = (form, set, key, label, minus) => (
-    <tr key={label}><td>{label}</td><td className="num">
-      <span className="pp-amt-wrap">{minus && '− '}<NumberInput step="any" min="0" className="form-input pp-amt" placeholder="0" aria-label={label} value={form[key]} onChange={e => set({ ...form, [key]: e.target.value })} /></span>
+  // off: shown but closed — the month end's boxes wait for its sheet (from the first attendance on the 16th)
+  const offHelp = 'Opens with the month-end sheet (from the first attendance on the 16th)';
+  const input = (form, set, key, label, minus, off = false) => (
+    <tr key={label}><td>{label}</td><td className="num" title={off ? offHelp : undefined}>
+      <span className="pp-amt-wrap">{minus && '− '}<NumberInput step="any" min="0" className="form-input pp-amt" placeholder="0" aria-label={label} disabled={off} value={form[key]} onChange={e => set({ ...form, [key]: e.target.value })} /></span>
     </td></tr>);
-  const noteRow = (form, set) => (
-    <tr key="note"><td colSpan={2}><input className="form-input pp-note" placeholder="Note — what the deduction is for" value={form.note} onChange={e => set({ ...form, note: e.target.value })} /></td></tr>);
+  const noteRow = (form, set, off = false) => (
+    <tr key="note"><td colSpan={2} title={off ? offHelp : undefined}><input className="form-input pp-note" placeholder="Note — what the deduction is for" disabled={off} value={form.note} onChange={e => set({ ...form, note: e.target.value })} /></td></tr>);
+  const box2 = edit2 || !r.last;   // the month end's boxes: typed in, or waiting for its sheet
   const title = (name, st) => (
     <thead><tr><th colSpan={2} className="pp-half-title"><span>{name}</span><span className={st.cls}>{st.text}</span></th></tr></thead>);
   const absenceRow = (days, help) => line(`Absence${days ? ` (${daysWord(days)})` : ''}`, days * r.perDay, { always: true, minus: true, help });
@@ -310,36 +313,23 @@ function PersonMonth({ r, month, today, money, pct, nssfPct, firstDue, lastDue, 
             <tbody>
               <tr><td>Days attended</td><td className="num">{r.days2} of {r.mwd - r.mwd1}</td></tr>
               {absenceRow(r.absent2, 'Working days of the 16th onwards gone by and not attended, at the day\'s take-home pay')}
-              {edit2 ? input(f2, setF2, 'additions', 'Allowance') : line('Allowance', add2)}
+              {box2 ? input(f2, setF2, 'additions', 'Allowance', false, !edit2) : line('Allowance', add2)}
               {line('Overtime', r.ot2)}
               {line(`NSSF (${nssfPct}% of salary)`, r.nssf, { always: true, minus: true })}
               {line('PAYE', r.paye, { always: true, minus: true, help: 'On the full salary less NSSF' })}
-              {edit2 ? input(f2, setF2, 'deductions', 'Other deductions', true) : line(`Other deductions${r.last?.note ? ` (${r.last.note})` : ''}`, ded2, { always: true, minus: true })}
-              {edit2 && noteRow(f2, setF2)}
+              {box2 ? input(f2, setF2, 'deductions', 'Other deductions', true, !edit2) : line(`Other deductions${r.last?.note ? ` (${r.last.note})` : ''}`, ded2, { always: true, minus: true })}
+              {box2 && noteRow(f2, setF2, !edit2)}
               {line('Advance / loan taken back', r.loans2, { minus: true })}
             </tbody>
+            <tfoot><tr><td><strong>To pay at the month end</strong></td><td className="num"><strong>{amt(Math.max(mp.raw, 0))}</strong></td></tr></tfoot>
           </table></section>
         </div>
-        <div className="pp-totals">
-          <table className="pp-table">
-            <thead><tr><th colSpan={2} className="pp-half-title"><span>The month</span></th></tr></thead>
-            <tbody>
-              {line('Salary (whole month)', r.salary, { always: true })}
-              {line('Allowance and overtime', mp.gross - n(r.salary))}
-              {line('Gross pay', mp.gross, { always: true, strong: true })}
-              {line('Compulsory deductions (NSSF, PAYE)', mp.compulsory, { always: true, minus: true })}
-              {line('Other deductions (absence, deductions, loans)', mp.others, { always: true, minus: true })}
-              {line('Total deductions', mp.total, { always: true, minus: true, strong: true })}
-            </tbody>
-          </table>
-          <table className="pp-table">
-            <thead><tr><th colSpan={2} className="pp-half-title"><span>To pay</span><span className={s2.cls}>{s2.text}</span></th></tr></thead>
-            <tbody>
-              {line('Take-home pay', mp.takeHome, { always: true, strong: true })}
-              {line('Salary advance (15th)', mp.left1, { always: true, minus: true })}
-            </tbody>
-            <tfoot><tr><td><strong>Balance at the month end</strong></td><td className="num"><strong>{amt(Math.max(mp.raw, 0))}</strong></td></tr></tfoot>
-          </table>
+        {/* the month in one line: what comes off, what is earned to take home, what is paid when */}
+        <div className="pp-sum">
+          <div><span className="pl-label">Total deductions</span><strong>{amt(mp.total)}</strong></div>
+          <div><span className="pl-label">Take-home pay</span><strong>{amt(mp.takeHome)}</strong></div>
+          <div><span className="pl-label">Salary advance (15th)</span><strong>{amt(mp.left1)}</strong></div>
+          <div><span className="pl-label">Balance at month end</span><strong>{amt(Math.max(mp.raw, 0))}</strong><span className={`pl-help ${s2.cls}`}>{r.final ? s2.text : 'Expected'}</span></div>
         </div>
       </div>
     </Modal>
