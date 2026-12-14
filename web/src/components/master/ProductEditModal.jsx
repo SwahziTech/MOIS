@@ -23,7 +23,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
  * should go.
  */
 export default function ProductEditModal({ product, organization, categories, units, products, branchId, branchName,
-  canWrite, canBranch, capacityRow, branchRow, palette, colorIds, onHand, renderMore, onClose, onSaved }) {
+  canWrite, canBranch, canLabour = canBranch, capacityRow, branchRow, palette, colorIds, onHand, renderMore, onClose, onSaved }) {
   const isNew = !product.id;
   const catTools = categoryTools(categories);
   const sqmUnit = units.find(u => /^(sqm|m²)$/i.test(u.symbol));
@@ -118,7 +118,7 @@ export default function ProductEditModal({ product, organization, categories, un
         if (err) return fail(dbErrorMessage(err));
       }
       // the labour norm (057): bags a person, on the branch's list
-      if (branchRow?.id && perPerson.trim() !== lab0) {
+      if (canLabour && branchRow?.id && perPerson.trim() !== lab0) {
         const { error: err } = await supabase.from('branch_products').update({ bags_per_person_min: pp ? pp[0] : null, bags_per_person_max: pp ? pp[pp.length - 1] : null }).eq('id', branchRow.id);
         if (err) return fail(dbErrorMessage(err));
       }
@@ -246,7 +246,7 @@ export default function ProductEditModal({ product, organization, categories, un
         )}
         {branchId && !isNew && branchRow?.id && (
           <label className="pe-field"><span>Bags a person at {branchName}</span>
-            <input className="form-input" inputMode="decimal" placeholder="e.g. 3 or 2-3 (blank: the machine's crew)" disabled={!canBranch} value={perPerson} onChange={e => setPerPerson(e.target.value)} />
+            <input className="form-input" inputMode="decimal" placeholder="e.g. 3 or 2-3 (blank: the machine's crew)" disabled={!canLabour} value={perPerson} onChange={e => setPerPerson(e.target.value)} />
             <span className="pl-help" title={"Labour norm: cement bags one person casts in a day. Press products take the press crew instead (Production ⚙)."}>Bags one person casts a day.</span>
           </label>
         )}

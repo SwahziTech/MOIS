@@ -24,12 +24,13 @@ const SORT_LABEL = { size_asc: 'Size: smallest → largest (default)', size_desc
 export default function Products() {
   const { organization, canManage, canAt, can } = useAuth();
   const { branchId, branchName, inBranch } = useBranch();
-  // shared product details: anyone with products.manage — org admins and branch managers (050);
-  // merging products stays with org admins
-  const canWrite = can('products.manage');
+  // shared product details: anyone with products.manage — org admins and branch managers (050) —
+  // or products.edit — the secretary (159); merging products stays with org admins
+  const canWrite = can('products.manage') || can('products.edit');
   const canMerge = canManage('products.manage');
   // A branch's own catalogue: its managers add and remove products (031/032)
-  const canCatalogue = !!branchId && canAt('products.manage', branchId, null);
+  const canCatalogue = !!branchId && (canAt('products.manage', branchId, null) || canAt('products.edit', branchId, null));
+  const canManageHere = !!branchId && canAt('products.manage', branchId, null);   // labour norm, the branch's own yield
   const [categories, setCategories] = useState([]);
   const [products,   setProducts]   = useState([]);
   const [units,      setUnits]      = useState([]);
@@ -235,7 +236,7 @@ export default function Products() {
             const cols = productColorIds(p, colourData.cat, colourData.own);
             return (
               <div key={p.id} className={`sk-card lk-card${p.status !== 'active' ? ' is-inactive' : ''}`} onClick={() => setViewing(p)}
-                onDoubleClick={() => { if (canWrite || (!!branchId && canAt('products.manage', branchId, null))) { setViewing(null); setEditing(p); } }}
+                onDoubleClick={() => { if (canWrite || canCatalogue) { setViewing(null); setEditing(p); } }}
                 title="Click for stock, prices and recipes · double-click to edit">
                 <div className="sk-name is-product">{/* products: name on top, category below (locked 2026-10-25) */}
                   <span className="sk-tags">
@@ -261,7 +262,7 @@ export default function Products() {
                   )}
                 </div>
                 <div className="sk-actions" onClick={e => e.stopPropagation()}>
-                  {(canWrite || (!!branchId && canAt('products.manage', branchId, null))) && (
+                  {(canWrite || canCatalogue) && (
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(p)}><Pencil size={13} /> Edit</button>
                   )}
                 </div>
@@ -278,7 +279,7 @@ export default function Products() {
           stock={stock.filter(s => s.product_id === viewing.id && inBranch(whBranch[s.warehouse_id]))}
           carried={carried[viewing.id] || {}}
           branchId={branchId} branchName={branchName} branchNames={branchNames}
-          canWrite={canWrite} canCatalogue={canCatalogue} canBranchYield={!!branchId && canAt('products.manage', branchId, null)}
+          canWrite={canWrite} canCatalogue={canCatalogue} canBranchYield={canManageHere}
           organization={organization} openFlagCount={openFlags[viewing.id] || 0}
           category={categories.find(c => c.id === (products.find(x => x.id === viewing.id) ?? viewing).category_id)}
           categoryLabel={cats.label((products.find(x => x.id === viewing.id) ?? viewing).category_id, ' · ')}
@@ -297,7 +298,7 @@ export default function Products() {
           units={units}
           products={products}
           branchId={branchId} branchName={branchName}
-          canWrite={canWrite} canBranch={!!branchId && canAt('products.manage', branchId, null)}
+          canWrite={canWrite} canBranch={canCatalogue} canLabour={canManageHere}
           capacityRow={editing.id && branchId ? capacity?.[branchId]?.[editing.id] ?? null : null}
           branchRow={editing.id && branchId ? { id: carried[editing.id]?.[branchId]?.id, reorder_level: reorder[branchId]?.[editing.id] ?? null, labour: labour[branchId]?.[editing.id] ?? null } : null}
           palette={colourData.palette}
@@ -445,7 +446,7 @@ function ProductDetail({ product: p, spec, stock, carried, branchId, branchName,
           {p.notes && <><dt>Notes</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{p.notes}</dd></>}
         </dl>
 
-        {branchId && <CapacityEditor productId={p.id} branchId={branchId} branchName={branchName} organizationId={organization.id} canEdit={canBranchYield} onChanged={onCapacityChanged} />}
+        {branchId && <CapacityEditor productId={p.id} branchId={branchId} branchName={branchName} organizationId={organization.id} canEdit={canCatalogue} onChanged={onCapacityChanged} />}
 
         {branchId && spec?.spec_id && (own?.id || canBranchYield) && (
           <section>
