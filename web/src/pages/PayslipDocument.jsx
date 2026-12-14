@@ -93,7 +93,7 @@ export default function PayslipDocument() {
                   <thead><tr><th>Earnings</th><th className="num">TZS</th></tr></thead>
                   <tbody>
                     <tr><td>{l.pay_basis === 'daily' ? `${Number(l.days || 0)} days × ${formatAmount(Number(l.rate || 0))}`
-                      : l.part === 'advance' ? `First payment of the month (salary ${formatAmount(Number(l.rate || 0))} a month)`
+                      : l.part === 'advance' ? `Salary advance (salary ${formatAmount(Number(l.rate || 0))} a month)`
                       : `Salary (${formatAmount(Number(l.rate || 0))} a month)${l.part === 'balance' ? ' — the month' : ''}`}</td><td className="num">{formatAmount(Number(l.base))}</td></tr>
                     {row('Allowance', l.additions)}
                     {row('Overtime', l.overtime)}
@@ -106,7 +106,7 @@ export default function PayslipDocument() {
                     {row('NSSF (employee)', l.nssf_employee)}
                     {row('PAYE', l.paye)}
                     {row(`Other deductions${l.note ? ` (${l.note})` : ''}`, l.deductions)}
-                    {row('Salary paid with the first payment', l.first_payment)}
+                    {row('Salary advance (paid on the 15th)', l.first_payment)}
                     {row('Advance / loan taken back', l.advance_deductions)}
                   </tbody>
                   <tfoot><tr><td><strong>Total deductions</strong></td><td className="num"><strong>{formatAmount(['nssf_employee', 'paye', 'deductions', 'first_payment', 'advance_deductions'].reduce((t, k) => t + Number(l[k] || 0), 0))}</strong></td></tr></tfoot>

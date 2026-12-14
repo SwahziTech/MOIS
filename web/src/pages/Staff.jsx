@@ -700,7 +700,7 @@ function PayrollSheet({ kind, staff, today, money, currency, canRecord, canAppro
     ['Gross', l => formatAmount(Number(l.gross ?? l.base)), l => Number(l.gross ?? l.base)],
     ...(employed ? [['NSSF', l => cell(l.nssf_employee), 'nssf_employee'], ['PAYE', l => cell(l.paye), 'paye']] : []),
     ['Other deductions', l => cell(l.deductions), 'deductions'],
-    ...(employed ? [['First payment', l => cell(l.first_payment), 'first_payment'], ['Advance', l => cell(l.advance_deductions), 'advance_deductions']] : []),
+    ...(employed ? [['Salary advance', l => cell(l.first_payment), 'first_payment'], ['Advance', l => cell(l.advance_deductions), 'advance_deductions']] : []),
   ];
   if (error) return <div className="card"><ErrorState message={error} onRetry={load} /></div>;
   if (sheets === null) return <div className="card"><span className="skeleton" /></div>;

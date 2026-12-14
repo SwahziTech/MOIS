@@ -3459,8 +3459,12 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 /* Payroll › a person's month: the two halves side by side (2026-12-14) */
 .pp-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .pp-half { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pp-half-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: var(--text-sm); }
-.pp-half-head strong { font-size: 1.05rem; }
+.pp-half-title { text-align: left; }
+.pp-half-title > span { display: block; text-transform: none; letter-spacing: 0; }
+.pp-half-title > span:first-child { font-weight: 600; }
+.pp-half-title > span + span { font-weight: 400; font-size: var(--text-xs); }
+.pp-amt-wrap { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
 .pp-table .pp-amt { width: 9rem; margin-left: auto; padding: 4px 8px; text-align: right; }
 .pp-note { width: 100%; }
 @media (max-width: 640px) { .pp-halves, .pp-facts { grid-template-columns: 1fr; } }
+.pp-table td.num { white-space: nowrap; }
