@@ -106,7 +106,7 @@ export default function PayslipDocument() {
                     {row('NSSF (employee)', l.nssf_employee)}
                     {row('PAYE', l.paye)}
                     {row(`Other deductions${l.note ? ` (${l.note})` : ''}`, l.deductions)}
-                    {row('First payment already paid', l.first_payment)}
+                    {row('Salary paid with the first payment', l.first_payment)}
                     {row('Advance / loan taken back', l.advance_deductions)}
                   </tbody>
                   <tfoot><tr><td><strong>Total deductions</strong></td><td className="num"><strong>{formatAmount(['nssf_employee', 'paye', 'deductions', 'first_payment', 'advance_deductions'].reduce((t, k) => t + Number(l[k] || 0), 0))}</strong></td></tr></tfoot>
