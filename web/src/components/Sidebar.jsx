@@ -192,7 +192,8 @@ export default function Sidebar() {
   // anyone can still switch to the side menu on their device
   const mayTop = true;
   const [mode, setModeRaw] = useState(() => { try { return localStorage.getItem('mois.menuMode') || 'top'; } catch { return 'top'; } });
-  const setMode = m => { setModeRaw(m); try { localStorage.setItem('mois.menuMode', m); } catch { /* storage off */ } };
+  // switching to the top menu while scrolled down left no menu on screen (it hides on scroll) — start at the top, bar showing (2026-12-16 fix)
+  const setMode = m => { setModeRaw(m); try { localStorage.setItem('mois.menuMode', m); } catch { /* storage off */ } if (m === 'top') { window.scrollTo(0, 0); setPeek(true); } };
   const top = mayTop && !phone && mode === 'top';
   useEffect(() => {
     document.body.classList.toggle('menu-top', top);

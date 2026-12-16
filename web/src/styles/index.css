@@ -2744,7 +2744,7 @@ body.menu-top .main-wrapper { margin-left: 0; padding-top: 112px; }
 .tm-brand { display: flex; align-items: center; gap: 10px; height: 38px; }
 .tm-org { font-weight: 700; max-width: 260px; }
 .tm-branch { width: auto; height: 30px; padding: 2px 8px; font-size: var(--text-sm); }
-.tm-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.tm-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }   /* never squeezed off the bar */
 .tm-nav { display: flex; gap: 2px; flex-wrap: wrap; }
 .tm-item { position: relative; }
 .tm-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 12px 8px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; border-radius: 8px 8px 0 0; position: relative; font-size: var(--text-sm); font-weight: 600; }
@@ -3445,7 +3445,7 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 /* a computer keeps the computer layout in a narrow window: it scrolls sideways instead of squeezing (2026-12-09) */
 @media not all and (pointer: coarse) {
   html, body { min-width: 1100px; }
-  .tm-bar { min-width: 1100px; }
+  /* the top bar always fits the window, so the initials (Users, Settings, Sign out) stay reachable (2026-12-16 fix) */
 }
 /* a meter's name on Home opens its LUKU top-up (2026-12-09) */
 .mr-topup { color: inherit; text-decoration: none; }
