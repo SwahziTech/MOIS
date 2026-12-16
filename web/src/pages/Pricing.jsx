@@ -307,7 +307,7 @@ export default function Pricing() {
   );
 }
 
-function PriceModal({ product, branch, row, organization, usualVatRate, vatColumn = false, colours, baseColourId, colourRows, viaApproval, onClose, onSaved }) {
+export function PriceModal({ product, branch, row, organization, usualVatRate, vatColumn = false, colours, baseColourId, colourRows, viaApproval, onClose, onSaved }) {
   const isNew = !row;
   const money = v => formatMoney(v, organization?.currency_code);
   // Most prices are per m²; per piece is the exception

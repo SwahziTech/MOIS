@@ -101,7 +101,7 @@ async function fetchInventoryRefs() {
   const catLabel = id => { const c = catById[id]; const g = c?.parent_category_id && catById[c.parent_category_id]; return c ? (g ? `${g.name} › ${c.name}` : c.name) : null; };
   for (const p of prod.data || []) {
     items[`p:${p.id}`] = { key: `p:${p.id}`, kind: 'product', id: p.id, name: p.canonical_name, ref: p.product_id_ref, size: p.size_cm,
-      category: catLabel(p.category_id) ?? p.category?.name, categoryId: p.category_id, status: p.status, stockUnitId: p.unit_id, units: [{ id: p.unit_id, factor: 1 }],
+      category: catLabel(p.category_id) ?? p.category?.name, categoryId: p.category_id, ratioCategoryId: p.ratio_category_id ?? null, status: p.status, stockUnitId: p.unit_id, units: [{ id: p.unit_id, factor: 1 }],
       // coloured products are stocked per colour: the product's own colours, else its category's (046)
       colorIds: productColorIds(p, cats.data || [], own.error ? [] : own.data || []) };
   }

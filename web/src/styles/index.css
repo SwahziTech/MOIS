@@ -3484,3 +3484,5 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .pp-sum strong { font-size: 1.05rem; }
 @media (max-width: 640px) { .pp-sum { grid-template-columns: 1fr 1fr; } .pp-sum > div:nth-child(3) { border-left: 0; } .pp-sum > div:nth-child(n+3) { border-top: 1px solid var(--border); } }
 @media (max-width: 640px) { .pp-month .pp-table .pp-amt { width: 6.5rem; } .pp-month .pp-table td { overflow-wrap: anywhere; } }
+/* the product window's price line (2026-12-16) */
+.pe-price { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

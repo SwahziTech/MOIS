@@ -208,10 +208,12 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
   const bags = num(form.bags);
   const set = patch => { setAddError(''); setForm(f => ({ ...f, ...patch })); };
 
-  // The branch's active recipe for the main product's category + colour (the server picks the same)
+  // the category whose recipes a product is made with: its own, or the one its ratio follows (162, 2026-12-16)
+  const mixCat = it => it?.ratioCategoryId || it?.categoryId;
+  // The branch's active recipe for the main product's ratio category + colour (the server picks the same)
   const recipe = useMemo(() => {
     if (!main || (colours.length && !form.colorId)) return null;
-    const c = recipes.filter(r => r.branch_id === branchId && r.category_id === main.categoryId && (r.color_id ?? '') === (form.colorId || ''));
+    const c = recipes.filter(r => r.branch_id === branchId && r.category_id === mixCat(main) && (r.color_id ?? '') === (form.colorId || ''));
     return c.sort((a, b) => (b.products.some(x => x.product_id === main.id) - a.products.some(x => x.product_id === main.id))
       || String(b.effective_date ?? '').localeCompare(String(a.effective_date ?? '')) || b.version_number - a.version_number)[0] ?? null;
   }, [main, form.colorId, recipes, branchId, colours.length]);
@@ -269,7 +271,7 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
   // Products cast: main + leftovers (same family unless allowed for this batch),
   // and only those that come in the main product's colour
   const leftoverChoices = carried.filter(i => i.id !== form.productId
-    && (form.allowOther || i.categoryId === main?.categoryId)
+    && (form.allowOther || mixCat(i) === mixCat(main))
     && (!i.colorIds?.length || residualColour(i)));
   const orderLinesFor = (productId, colorId) => openLines.filter(l => l.product_id === productId && (l.color_id ?? '') === (colorId || ''));
   const orderLineOf = (productId, colorId) => {
@@ -680,7 +682,7 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
           {/* only the box toggles it, and residuals already entered stay (2026-11-05): unticking drops only those outside the main product's category */}
           {isManager && main && (
             <span className="pl-allow"><input type="checkbox" id="pl-allow-other" aria-label="Allow other products for this batch" checked={form.allowOther}
-              onChange={e => set({ allowOther: e.target.checked, leftovers: e.target.checked ? form.leftovers : form.leftovers.filter(l => !l.productId || refs.items[`p:${l.productId}`]?.categoryId === main?.categoryId) })} />
+              onChange={e => set({ allowOther: e.target.checked, leftovers: e.target.checked ? form.leftovers : form.leftovers.filter(l => !l.productId || mixCat(refs.items[`p:${l.productId}`]) === mixCat(main)) })} />
               <span>Allow other products for this batch</span></span>
           )}
           {form.leftovers.map((l, i) => {

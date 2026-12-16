@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { dbErrorMessage } from '../../lib/masterData';
 import { categoryTools } from '../../lib/categories';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
+import { PriceModal } from '../../pages/Pricing';
+import { formatMoney } from '../../lib/format';
 
 const numOrNull = v => (String(v ?? '').trim() === '' ? null : Number(v));
 const sameName = (a, b) => a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -41,6 +44,28 @@ export default function ProductEditModal({ product, organization, categories, un
   const [perPerson, setPerPerson] = useState(lab0);
   const [tolerance, setTolerance] = useState(product.yield_tolerance ?? '');
   const [notes, setNotes] = useState(product.notes ?? '');
+  // the ratio (mix recipe) it is made with: its own category's, or another category's (162, 2026-12-16, the user:
+  // Vents use Trench covers' ratio)
+  const [ratioCat, setRatioCat] = useState(product.ratio_category_id ?? '');
+  const [ratioCats, setRatioCats] = useState([]);   // categories with an active recipe at the branch
+  useEffect(() => {
+    if (!branchId) return;
+    supabase.from('recipe_versions').select('category_id').eq('branch_id', branchId).eq('status', 'active')
+      .then(({ data }) => setRatioCats([...new Set((data || []).map(r => r.category_id).filter(Boolean))]));
+  }, [branchId]);
+  // its price at the branch, set here with the Pricing page's own box (2026-12-16, the user)
+  const [price, setPrice] = useState(null);   // { branch, rows, rule } once loaded
+  const [pricing, setPricing] = useState(false);
+  async function loadPrice() {
+    if (!branchId || isNew) return;
+    const [b, pr, rl] = await Promise.all([
+      supabase.from('branches').select('id, name, vat_rate').eq('id', branchId).maybeSingle(),
+      supabase.from('product_branch_pricing').select('*').eq('product_id', product.id).eq('branch_id', branchId),
+      supabase.from('category_color_pricing_rules').select('base_color_id').eq('category_id', product.category_id).eq('branch_id', branchId).maybeSingle(),
+    ]);
+    setPrice({ branch: b.data, rows: pr.data || [], baseColourId: rl.data?.base_color_id ?? null });
+  }
+  useEffect(() => { loadPrice(); }, [branchId, product.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const catColours = cid => (categories.find(c => c.id === cid)?.colors ?? []);
   const [chosen, setChosen] = useState(isNew ? [] : colorIds);
   const [coloursTouched, setColoursTouched] = useState(false);
@@ -100,6 +125,7 @@ export default function ProductEditModal({ product, organization, categories, un
         canonical_name: name.trim(), category_id: category, unit_id: unitId, size_cm: size.trim() || null,
         wastani_per_bag: numOrNull(wastani), pcs_per_sqm: isSqm ? numOrNull(perSqm) : null,
         yield_tolerance: numOrNull(tolerance), notes: notes.trim() || null,
+        ...((ratioCat || null) !== (product.ratio_category_id ?? null) ? { ratio_category_id: ratioCat && ratioCat !== category ? ratioCat : null } : {}),
       };
       const { data, error: err } = isNew
         ? await supabase.from('products').insert({ ...row, organization_id: organization.id, product_id_ref: nextProductRef(categories.find(c => c.id === category)?.category_id_ref, products) }).select('id').single()
@@ -185,6 +211,29 @@ export default function ProductEditModal({ product, organization, categories, un
           <label className="pe-field pe-narrow"><span>Size</span>
             <input className="form-input" placeholder="e.g. 40x40" disabled={!canWrite} value={size} onChange={e => setSize(e.target.value)} /></label>
         </div>
+        <label className="pe-field"><span>Ratio (mix recipe)</span>
+          <select className="form-input" disabled={!canWrite} value={ratioCat && ratioCat !== category ? ratioCat : ''} onChange={e => setRatioCat(e.target.value)}>
+            <option value="">Its own category{category ? ` (${catTools.label(categories.find(c => c.id === category) ?? {}) || '—'})` : ''}</option>
+            {categories.filter(c => c.id !== category && ratioCats.includes(c.id)).map(c => <option key={c.id} value={c.id}>Same as {catTools.label(c)}</option>)}
+          </select>
+          <span className="pl-help">The recipe it is made with, by colour. <Link to="/recipes" onClick={onClose}>+ New ratio</Link></span>
+        </label>
+        {branchId && !isNew && (
+          <div className="pe-field"><span>Price at {branchName}</span>
+            <div className="pe-price">
+              <span>{(() => {
+                const base = price?.rows.find(x => !x.color_id);
+                if (!price) return '…';
+                if (!base) return 'No price yet';
+                const cur = organization?.currency_code;
+                return base.price_per_sqm_inclusive != null ? `${formatMoney(Number(base.price_per_sqm_inclusive), cur)} a m²`
+                  : base.price_per_unit_inclusive != null ? `${formatMoney(Number(base.price_per_unit_inclusive), cur)} each` : 'Colour pricing';
+              })()}{price?.rows.some(x => x.color_id) ? <span className="pl-help"> · colour prices set</span> : null}</span>
+              <button type="button" className="btn btn-outline btn-sm" disabled={!price?.branch} onClick={() => setPricing(true)}>{price?.rows.length ? 'Change price' : 'Set price'}</button>
+            </div>
+          </div>
+        )}
+        {branchId && isNew && <p className="pl-help">Set its price after adding it (Edit → Price).</p>}
         <div className="pe-row">
           <label className="pe-field"><span>Wastani (pcs / 50 kg bag)</span>
             <NumberInput step="any" min="0" className="form-input" placeholder="Not known" disabled={!canWrite} value={wastani} onChange={e => setWastani(e.target.value)} /></label>
@@ -264,6 +313,13 @@ export default function ProductEditModal({ product, organization, categories, un
           </details>
         )}
       </form>
+      {pricing && price?.branch && (
+        <PriceModal product={product} branch={price.branch} row={price.rows.find(x => !x.color_id) ?? null} organization={organization}
+          usualVatRate={price.branch.vat_rate != null ? Number(price.branch.vat_rate) : null} vatColumn
+          colours={categories.find(c => c.id === product.category_id)?.colors ?? []} baseColourId={price.baseColourId}
+          colourRows={price.rows.filter(x => x.color_id)} viaApproval={!canWrite}
+          onClose={() => setPricing(false)} onSaved={async () => { setPricing(false); await loadPrice(); }} />
+      )}
     </Modal>
   );
 }
