@@ -77,7 +77,7 @@ export default function Recipes() {
         .select('id, name, status, stock_unit_id, branch_id, category:material_categories(*), conversions:material_unit_conversions(unit_id)')
         .order('name'),
       supabase.from('units').select('id, symbol, name'),
-      supabase.from('products').select('id, canonical_name, product_id_ref, size_cm, category_id, status').order('canonical_name'),
+      supabase.from('products').select('id, canonical_name, product_id_ref, size_cm, category_id, ratio_category_id, status').order('canonical_name'),
       supabase.from('branches').select('id, name'),
       supabase.from('branch_products').select('branch_id, product_id, status'),
     ]);
@@ -291,7 +291,8 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
   const materialById = useMemo(() => Object.fromEntries(materials.map(m => [m.id, m])), [materials]);
   const category = categories.find(c => c.id === categoryId);
   // Products this branch carries (031), plus any already linked
-  const categoryProducts = products.filter(p => p.category_id === categoryId
+  // its own category's products, and those whose ratio follows this category (162)
+  const categoryProducts = products.filter(p => (p.category_id === categoryId || p.ratio_category_id === categoryId)
     && ((p.status === 'active' && carriedIds.has(p.id)) || linked.has(p.id)));
   // Materials: shared ones and this branch's own (032)
   const usableMaterial = m => !m.branch_id || m.branch_id === branchId;

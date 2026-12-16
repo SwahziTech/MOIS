@@ -96,7 +96,7 @@ export default function CapacityPlanner({ refs, recipes, branchId, today, usage 
     .filter(i => i.kind === 'product' && i.status === 'active' && refs.carriedByBranch?.[branchId]?.has(i.id))
     .map(i => ({ ...i, size: i.size || sizes[i.id] })).sort(productOrder(cats)), [refs, branchId, cats, sizes]);
   const recipeFor = (item, colorId) => recipes
-    .filter(r => r.branch_id === branchId && r.category_id === item.categoryId && (r.color_id ?? '') === (colorId || ''))
+    .filter(r => r.branch_id === branchId && r.category_id === (item.ratioCategoryId || item.categoryId) && (r.color_id ?? '') === (colorId || ''))
     .sort((a, b) => (b.products.some(x => x.product_id === item.id) - a.products.some(x => x.product_id === item.id)) || b.version_number - a.version_number)[0] ?? null;
   const factorOf = (materialId, unitId) => {
     const it = refs.items[`m:${materialId}`];

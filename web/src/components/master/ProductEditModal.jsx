@@ -26,7 +26,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
  * should go.
  */
 export default function ProductEditModal({ product, organization, categories, units, products, branchId, branchName,
-  canWrite, canBranch, canLabour = canBranch, capacityRow, branchRow, palette, colorIds, onHand, renderMore, onClose, onSaved }) {
+  canWrite, canBranch, canLabour = canBranch, canPrice = false, canProposePrice = false, capacityRow, branchRow, palette, colorIds, onHand, renderMore, onClose, onSaved }) {
   const isNew = !product.id;
   const catTools = categoryTools(categories);
   const sqmUnit = units.find(u => /^(sqm|m²)$/i.test(u.symbol));
@@ -214,7 +214,7 @@ export default function ProductEditModal({ product, organization, categories, un
         <label className="pe-field"><span>Ratio (mix recipe)</span>
           <select className="form-input" disabled={!canWrite} value={ratioCat && ratioCat !== category ? ratioCat : ''} onChange={e => setRatioCat(e.target.value)}>
             <option value="">Its own category{category ? ` (${catTools.label(categories.find(c => c.id === category) ?? {}) || '—'})` : ''}</option>
-            {categories.filter(c => c.id !== category && ratioCats.includes(c.id)).map(c => <option key={c.id} value={c.id}>Same as {catTools.label(c)}</option>)}
+            {categories.filter(c => c.id !== category && (ratioCats.includes(c.id) || c.id === ratioCat)).map(c => <option key={c.id} value={c.id}>Same as {catTools.label(c)}</option>)}
           </select>
           <span className="pl-help">The recipe it is made with, by colour. <Link to="/recipes" onClick={onClose}>+ New ratio</Link></span>
         </label>
@@ -229,7 +229,7 @@ export default function ProductEditModal({ product, organization, categories, un
                 return base.price_per_sqm_inclusive != null ? `${formatMoney(Number(base.price_per_sqm_inclusive), cur)} a m²`
                   : base.price_per_unit_inclusive != null ? `${formatMoney(Number(base.price_per_unit_inclusive), cur)} each` : 'Colour pricing';
               })()}{price?.rows.some(x => x.color_id) ? <span className="pl-help"> · colour prices set</span> : null}</span>
-              <button type="button" className="btn btn-outline btn-sm" disabled={!price?.branch} onClick={() => setPricing(true)}>{price?.rows.length ? 'Change price' : 'Set price'}</button>
+              {(canPrice || canProposePrice) && <button type="button" className="btn btn-outline btn-sm" disabled={!price?.branch} onClick={() => setPricing(true)}>{price?.rows.length ? 'Change price' : 'Set price'}</button>}
             </div>
           </div>
         )}
@@ -317,7 +317,7 @@ export default function ProductEditModal({ product, organization, categories, un
         <PriceModal product={product} branch={price.branch} row={price.rows.find(x => !x.color_id) ?? null} organization={organization}
           usualVatRate={price.branch.vat_rate != null ? Number(price.branch.vat_rate) : null} vatColumn
           colours={categories.find(c => c.id === product.category_id)?.colors ?? []} baseColourId={price.baseColourId}
-          colourRows={price.rows.filter(x => x.color_id)} viaApproval={!canWrite}
+          colourRows={price.rows.filter(x => x.color_id)} viaApproval={!canPrice}
           onClose={() => setPricing(false)} onSaved={async () => { setPricing(false); await loadPrice(); }} />
       )}
     </Modal>

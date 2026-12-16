@@ -299,6 +299,7 @@ export default function Products() {
           products={products}
           branchId={branchId} branchName={branchName}
           canWrite={canWrite} canBranch={canCatalogue} canLabour={canManageHere}
+          canPrice={canManage('products.manage')} canProposePrice={!!branchId && canAt('products.manage', branchId, null)}
           capacityRow={editing.id && branchId ? capacity?.[branchId]?.[editing.id] ?? null : null}
           branchRow={editing.id && branchId ? { id: carried[editing.id]?.[branchId]?.id, reorder_level: reorder[branchId]?.[editing.id] ?? null, labour: labour[branchId]?.[editing.id] ?? null } : null}
           palette={colourData.palette}
