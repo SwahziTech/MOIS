@@ -64,7 +64,7 @@ const lastOfMonth = d => { const x = new Date(`${d.slice(0, 7)}-01T00:00:00Z`); 
 export function shortRange(from, to, today) {
   if (!from || !to || from === '0000-01-01') return '';
   const yr = d => (d.slice(0, 4) !== String(today).slice(0, 4) ? ` ${d.slice(0, 4)}` : '');
-  const day = d => `${MON(d)} ${Number(d.slice(8))}${yr(d)}`;
+  const day = d => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;   // date/month/year (2026-12-17)
   if (from === to) return day(from);
   // a whole month (or this month so far) — before the week rule, so a month that opens on a Sunday still reads "Nov"
   if (from.slice(8) === '01' && from.slice(0, 7) === to.slice(0, 7) && (to === lastOfMonth(to) || to === today)) return `${MON(from)}${yr(from)}`;

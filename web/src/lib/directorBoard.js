@@ -265,7 +265,7 @@ const parseDay = t => {
 export const satOf = d => dayShift(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 1) % 7));
 /** Weekly cash's own "This week" / "Last week": Saturday to Saturday (2026-11-16, the user) */
 export function cashWeekPeriod(p, today) {
-  const dm = d => `${Number(d.slice(8))} ${utc(d).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+  const dm = d => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;   // date/month/year (2026-12-17)
   if (!p) return p;
   // its bar shows the exact dates (a month from the 1st; weeks Saturday to Saturday)
   if (!['week', 'lastweek'].includes(p.key)) return { ...p, cashNote: p.from && p.to ? `${dm(p.from)} – ${dm(p.to)}` : null };

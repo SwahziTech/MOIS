@@ -66,7 +66,7 @@ function periodNote(key, today) {
   const [from, to] = periodRange(key, today);
   const opt = o => ({ timeZone: 'UTC', ...o });
   const mon = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', opt({ month: 'short' })).replace('Sept', 'Sep');
-  const dm = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', opt({ day: 'numeric', month: 'short' })).replace('Sept', 'Sep');
+  const dm = d => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;   // date/month/year (2026-12-17)
   if (key === 'week' || key === 'lastweek') return `${dm(from)} – ${dm(addDays(from, 5))}`;   // the work week; a Sunday worked counts with it
   if (key === 'lastquarter') return `${mon(from)} – ${mon(to)}`;
   if (key === 'year') return from.slice(0, 4);

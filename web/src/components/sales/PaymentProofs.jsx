@@ -205,7 +205,7 @@ export function ProofModal({ payment, sale, proof, buyer, money, onClose, onSave
  * with a tap on the box.
  */
 const initialsOf = p => (p ? ([p.first_name, p.last_name].filter(Boolean).map(w => w[0]).join('') || (p.email || '?')[0]).toUpperCase() : '');
-const stampTime = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const stampTime = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });   // 30/10/2026, 14:53
 function MarkBox({ kind, stamp, disabled, picked, draw, onTap }) {
   const ok = kind === 'confirm';
   return (

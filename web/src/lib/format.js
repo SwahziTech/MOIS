@@ -49,19 +49,28 @@ export function formatMoneyShort(value, currencyCode) {
 }
 
 /**
- * THE date format, everywhere (user rule, 2026-10-30): "Fri, 30 Oct 2026".
- * Takes a 'YYYY-MM-DD' or a timestamp; empty stays null so `?? '—'` works.
+ * THE date format, everywhere (user rule, 2026-12-17): date/month/year — "30/10/2026"; where the day is shown,
+ * "Fri, 30/10/2026". Takes a 'YYYY-MM-DD' or a timestamp; empty stays null so `?? '—'` works.
  */
+export function dmy(v, timeZone = 'UTC') {
+  if (v == null || v === '') return null;
+  const s = String(v);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const d = new Date(day ? `${s}T00:00:00Z` : s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: day ? 'UTC' : timeZone || undefined });
+}
 export function dateText(v, timeZone = 'UTC') {
   if (v == null || v === '') return null;
   const s = String(v);
   const day = /^\d{4}-\d{2}-\d{2}$/.test(s);
   const d = new Date(day ? `${s}T00:00:00Z` : s);
   if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: day ? 'UTC' : timeZone || undefined }).replace('Sept', 'Sep');
+  const wd = d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: day ? 'UTC' : timeZone || undefined });
+  return `${wd}, ${dmy(v, timeZone)}`;
 }
 
-/** A moment: "Fri, 30 Oct 2026, 14:53" (pass the organization's time zone) */
+/** A moment: "Fri, 30/10/2026, 14:53" (pass the organization's time zone) */
 export function dateTimeText(v, timeZone) {
   if (v == null || v === '') return null;
   const d = new Date(v);
@@ -73,8 +82,8 @@ export function dateTimeText(v, timeZone) {
 /** Dates inside text written elsewhere (database messages, saved summaries) */
 export const datesInText = (s, format = dateText) => (s == null ? s : String(s).replace(/\b\d{4}-\d{2}-\d{2}\b/g, m => format(m)));
 
-/** Inside a table: the date without the day, "30 Oct 2026" (user rule, 2026-10-30) */
+/** Inside a table: the date without the day, "30/10/2026" */
 export const tableDate = (v, timeZone) => dateText(v, timeZone)?.replace(/^\p{L}+,\s*/u, '') ?? null;
 
-/** Inside a table: a moment without the day, "30 Oct 2026, 14:53" */
+/** Inside a table: a moment without the day, "30/10/2026, 14:53" */
 export const tableDateTime = (v, timeZone) => dateTimeText(v, timeZone)?.replace(/^\p{L}+,\s*/u, '') ?? null;
