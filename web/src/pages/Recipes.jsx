@@ -364,6 +364,20 @@ function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versi
     }));
   }
 
+  // one recipe per product (2026-12-17, the user): a product ticked here leaves the other active recipe of the same
+  // category and colour it was in
+  const myColour = isNew ? (kind === 'color' ? colorId || null : null) : recipe.color_id ?? null;
+  const otherRecipeOf = pid => allRecipes.find(r => r.branch_id === (recipe?.branch_id ?? branchId) && r.status === 'active'
+    && r.category_id === categoryId && (r.color_id ?? null) === myColour && r.id !== active?.id && r.links?.some(l => l.product_id === pid));
+  async function takeFromOthers() {
+    const moves = [...linked].map(pid => [pid, otherRecipeOf(pid)]).filter(([, r]) => r);
+    for (const [pid, r] of moves) {
+      const { error: err } = await supabase.from('recipe_version_products').delete().eq('recipe_version_id', r.id).eq('product_id', pid);
+      if (err) return dbErrorMessage(err);
+    }
+    return null;
+  }
+
   function toggleProduct(id) {
     setLinked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
@@ -424,6 +438,8 @@ function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versi
           .delete().eq('recipe_version_id', active.id).in('product_id', remove);
         if (err) { setBusy(false); setError(dbErrorMessage(err)); return; }
       }
+      const moved = await takeFromOthers();
+      if (moved) { setBusy(false); setError(moved); return; }
       setBusy(false);
       onSaved();
       return;
@@ -441,6 +457,8 @@ function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versi
       p_notes:          notes.trim() || null,
     });
     if (err) { setBusy(false); setError(dbErrorMessage(err)); return; }
+    const moved = await takeFromOthers();
+    if (moved) { setBusy(false); setError(moved); return; }
     // a category given its own recipe: its linked products stop following another category's (162)
     const following = isNew ? productIds.filter(id => products.find(p => p.id === id)?.ratio_category_id) : [];
     if (following.length) {
@@ -610,6 +628,7 @@ function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versi
                       <label key={p.id} className={`choice-chip${linked.has(p.id) ? ' is-on' : ''}`} title={p.size_cm ? `Size ${p.size_cm}` : undefined}>
                         <input type="checkbox" checked={linked.has(p.id)} onChange={() => toggleProduct(p.id)} />
                         {p.canonical_name}{p.status !== 'active' ? ' (inactive)' : ''}
+                        {otherRecipeOf(p.id) && <span className="text-xs text-muted" title={linked.has(p.id) ? 'Saving moves it here from that recipe' : 'It uses that recipe'}> · {linked.has(p.id) ? 'moves from' : 'in'} {variantName(otherRecipeOf(p.id))}</span>}
                       </label>
                     ))}
                   </div>
