@@ -95,7 +95,7 @@ export default function StockCountUpload({ refs, branchId, day, today, keep, onS
       out.push({ ...newRow(w?.id ?? ''), key: it.key, colorId, unitId: it.mainUnitId ?? it.stockUnitId ?? '', counted: qty });
     }
     if (!out.length) { setFileNote(`No count rows found under the headings in ${loaded.name}.`); return; }
-    setRows(out);
+    setRows(rs => [...rs.filter(r => r.key || r.counted), ...out]);   // added after rows already there (2026-12-17)
     setFileNote(`${out.length} row${out.length === 1 ? '' : 's'} filled from ${loaded.name}${unknown ? ` — ${unknown} item${unknown === 1 ? '' : 's'} not matched` : ''}. Check stores, units and figures before saving.`);
   }, [loaded?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingOf = r => ({

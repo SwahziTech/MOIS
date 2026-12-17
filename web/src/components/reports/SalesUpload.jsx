@@ -88,9 +88,9 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       return best; };
     // a column per account ("CRDB DERICK", "M-PESA" holding the amount paid there): the row's first such column
     // with a figure is its payment and account
-    const used = new Set(Object.values(c));
+    const mapped = new Set(Object.values(c));
     const acctCols = (loaded.rows[head.at] || []).map((h, i) => {
-      if (used.has(i) || !String(h ?? '').trim()) return null;
+      if (mapped.has(i) || !String(h ?? '').trim()) return null;
       const hw = words(h); const sq = squash(h);
       const x = accounts.find(a => squash(a.name) === sq || (words(a.name).length > 0 && words(a.name).every(w => hw.includes(w))) || (sq.length > 3 && squash(a.name) === sq.replace(/^(acc|account)/, '')));
       return x ? { i, a: x } : null;
@@ -112,7 +112,8 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
         accountId: a?.id ?? '', efd: cell(r, 'efd') });
     }
     if (!out.length) { setFileNote(`No sales rows found under the headings in ${loaded.name}.`); return; }
-    setRows([...out, ...Array.from({ length: 2 }, () => blank(past ? lastDate : day))]);
+    // added after rows already in the grid — picking another file never wipes what is there (2026-12-17)
+    setRows(rs => [...rs.filter(used), ...out, ...Array.from({ length: 2 }, () => blank(past ? lastDate : day))]);
     setFileNote(`${out.length} row${out.length === 1 ? '' : 's'} filled from ${loaded.name}${unknown ? ` — ${unknown} item${unknown === 1 ? '' : 's'} not matched, choose them in the red boxes` : ''}. Check every row before saving.`);
   }, [loaded?.seq, accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
