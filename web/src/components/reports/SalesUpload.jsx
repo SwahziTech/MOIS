@@ -12,6 +12,24 @@ import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 const r2 = n => Math.round(n * 100) / 100;
+// whole amounts (2026-12-17, the user): price to 3 decimals, a line's total in whole shillings — 1,641 × 1,450.335 = 2,380,000
+const r3 = n => Math.round(n * 1000) / 1000;
+const lineTotal = (q, p) => Math.round(q * r3(p));
+// the paid figure is the true total when it is within 1% of qty × price (a sheet's rounded amount): price = paid ÷ qty.
+// A bigger gap is a part payment — the price stays
+// An empty price (= price list) is checked against the list price and stays empty unless the paid figure differs.
+function fitPrice(qty, price, paid, list) {
+  const q = Number(qty); const pd = Number(paid); const typed = !(price === '' || price == null);
+  const p = typed ? Number(price) : list;
+  if (!(q > 0) || !(pd > 0) || p == null || !Number.isFinite(Number(p))) return price ?? '';
+  const t = lineTotal(q, Number(p));
+  if (t === pd || Math.abs(t - pd) > pd * 0.01) return price ?? '';
+  // the 3-decimal price nearest paid ÷ qty whose total is not below the paid figure (some quantities can't land exactly:
+  // 1,590 × 0.001 = 1.59 a step) — a gap of a shilling or so is settled as paid in full in Record sale
+  let c = r3(pd / q); while (lineTotal(q, c) < pd) c = r3(c + 0.001);
+  while (c > 0.001 && lineTotal(q, r3(c - 0.001)) >= pd) c = r3(c - 0.001);
+  return String(c);
+}
 let seq = 0;
 const blank = date => ({ key: `r${++seq}`, date, receipt: '', buyer: '', phone: '', productId: '', colorId: '', qty: '', price: '', paid: '', accountId: '', efd: '' });
 
@@ -108,7 +126,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       const inCol = acctCols.find(k => cellNumber(String(r[k.i] ?? '')));
       const acct = cell(r, 'account'); const a = acctOf(acct) ?? inCol?.a;
       out.push({ ...blank(past ? lastDate : day), receipt: cell(r, 'receipt'), buyer: cell(r, 'buyer'), phone: cell(r, 'phone'),
-        productId: p?.id ?? '', colorId, qty, price: cellNumber(cell(r, 'price')), paid: cellNumber(cell(r, 'paid') || cell(r, 'amount') || (inCol ? String(r[inCol.i]) : '')),
+        productId: p?.id ?? '', colorId, qty, ...(pd => ({ paid: pd, price: fitPrice(qty, cellNumber(cell(r, 'price')), pd, p ? listPrice[p.id] : null) }))(cellNumber(cell(r, 'paid') || cell(r, 'amount') || (inCol ? String(r[inCol.i]) : ''))),
         accountId: a?.id ?? '', efd: cell(r, 'efd') });
     }
     if (!out.length) { setFileNote(`No sales rows found under the headings in ${loaded.name}.`); return; }
@@ -128,7 +146,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       byKey[k].rows.push(r);
     }
     return out.map(s => {
-      const value = r2(s.rows.reduce((t, r) => t + (num(r.qty) || 0) * (num(r.price) ?? listPrice[r.productId] ?? 0), 0));
+      const value = s.rows.reduce((t, r) => t + lineTotal(num(r.qty) || 0, num(r.price) ?? listPrice[r.productId] ?? 0), 0);
       const paid = r2(s.rows.reduce((t, r) => t + (num(r.paid) || 0), 0));
       return { ...s, value, paid };
     });
@@ -222,7 +240,8 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
                   <td><NumberInput className={`form-input num${bad(miss.qty)}`} min="0" aria-label="Quantity" value={r.qty} onChange={e => set(r.key, { qty: e.target.value })} /></td>
                   <td><NumberInput className="form-input num" min="0" aria-label="Price" placeholder={lp != null ? formatAmount(lp) : ''} value={r.price} onChange={e => set(r.key, { price: e.target.value })} />
                     {below && <span className="pl-help text-warning" title="Below the price list: Record sale asks for the reason">discount</span>}</td>
-                  <td><NumberInput className={`form-input num${bad(miss.over)}`} min="0" aria-label="Paid" value={r.paid} onChange={e => set(r.key, { paid: e.target.value })} /></td>
+                  <td><NumberInput className={`form-input num${bad(miss.over)}`} min="0" aria-label="Paid" value={r.paid} onChange={e => set(r.key, { paid: e.target.value })}
+                    onBlur={() => { const p = fitPrice(num(r.qty), r.price, num(r.paid), listPrice[r.productId]); if (p !== r.price) set(r.key, { price: p }); }} /></td>
                   {same ? <td colSpan={2} className="ru-same">same sale ↑</td> : <>
                     <td><select className={`form-input${bad(miss.account)}`} aria-label="Account" value={r.accountId} onChange={e => set(r.key, { accountId: e.target.value })}>
                       <option value="">{accounts.length ? 'Choose…' : 'No accounts'}</option>
