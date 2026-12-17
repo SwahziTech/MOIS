@@ -194,7 +194,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       <div className="card"><div className="table-container">
         <table className="ru-grid">
           <thead><tr>
-            {past && <th>Date</th>}<th>Customer</th><th>Product</th><th>Colour</th>
+            {past && <th>Date</th>}<th>Customer</th><th>Product</th>
             <th className="num">Qty</th><th className="num">Price (TZS)</th><th className="num">Paid (TZS)</th><th>Account</th><th>EFD no</th><th />
           </tr></thead>
           <tbody>
@@ -210,15 +210,15 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
                   {past && <td><DateInput className={`form-input${bad(miss.date)}`} max={today} aria-label="Date" value={r.date} onChange={e => set(r.key, { date: e.target.value })} /></td>}
                   <td><input className="form-input" list="ru-customers" aria-label="Customer" placeholder="Walk-in, name or phone" value={r.buyer} onChange={e => set(r.key, { buyer: e.target.value })} />
                     {same ? <span className="pl-help">same sale ↑</span> : r.buyer.trim() && <span className="pl-help">{customerOf(r.buyer) ? 'customer' : 'walk-in'}</span>}</td>
-                  <td><select className={`form-input${bad(miss.product)}`} aria-label="Product" value={r.productId} onChange={e => set(r.key, { productId: e.target.value, colorId: '' })}>
-                    <option value="">Choose…</option>
-                    {carried.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {/* product and colour in one list (2026-12-17): "Slab White"; a product without colours is just its name */}
+                  <td><select className={`form-input${bad(miss.product || miss.colour)}`} aria-label="Product" value={main?.colorIds?.length && !r.colorId ? '' : `${r.productId}|${r.colorId}`}
+                    title={main?.colorIds?.length && !r.colorId ? `${main.name}: choose its colour` : undefined}
+                    onChange={e => { const [productId = '', colorId = ''] = e.target.value.split('|'); set(r.key, { productId, colorId }); }}>
+                    <option value="">{main?.colorIds?.length && !r.colorId ? `${main.name} — colour?` : 'Choose…'}</option>
+                    {carried.flatMap(p => (p.colorIds?.length
+                      ? p.colorIds.map(id => <option key={`${p.id}|${id}`} value={`${p.id}|${id}`}>{p.name} {refs.colorById[id]?.name}</option>)
+                      : [<option key={p.id} value={`${p.id}|`}>{p.name}</option>]))}
                   </select></td>
-                  <td>{main?.colorIds?.length ? (
-                    <select className={`form-input${bad(miss.colour)}`} aria-label="Colour" value={r.colorId} onChange={e => set(r.key, { colorId: e.target.value })}>
-                      <option value="">Choose…</option>
-                      {main.colorIds.map(id => <option key={id} value={id}>{refs.colorById[id]?.name}</option>)}
-                    </select>) : <span className="pl-help">—</span>}</td>
                   <td><NumberInput className={`form-input num${bad(miss.qty)}`} min="0" aria-label="Quantity" value={r.qty} onChange={e => set(r.key, { qty: e.target.value })} /></td>
                   <td><NumberInput className="form-input num" min="0" aria-label="Price" placeholder={lp != null ? formatAmount(lp) : ''} value={r.price} onChange={e => set(r.key, { price: e.target.value })} />
                     {below && <span className="pl-help text-warning" title="Below the price list: Record sale asks for the reason">discount</span>}</td>
