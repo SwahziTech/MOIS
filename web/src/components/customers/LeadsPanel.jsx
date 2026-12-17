@@ -8,6 +8,7 @@ import { dbErrorMessage } from '../../lib/masterData';
 import EmptyState from '../EmptyState';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
+import DateInput from '../DateInput';
 
 export const STAGE = { new: 'New', contacted: 'Contacted', quoted: 'Quoted', won: 'Won', lost: 'Lost' };
 const STAGE_BADGE = { new: 'badge-info', contacted: 'badge-neutral', quoted: 'badge-warning', won: 'badge-success', lost: 'badge-error' };
@@ -187,7 +188,7 @@ function LeadModal({ lead, branchId, people, me, today, onClose, onSaved }) {
               <option value="">Not assigned</option>
               {people.filter(p => p.status !== 'inactive' || p.id === f.assigned_to).map(p => <option key={p.id} value={p.id}>{fullName(p)}{p.id === me ? ' (me)' : ''}</option>)}
             </select></label>
-          <label className="pe-field"><span>Next follow-up</span><input type="date" className="form-input" value={f.next_follow_up} onChange={e => set({ next_follow_up: e.target.value })} /></label>
+          <label className="pe-field"><span>Next follow-up</span><DateInput className="form-input" value={f.next_follow_up} onChange={e => set({ next_follow_up: e.target.value })} /></label>
         </div>
         <label className="pe-field"><span>Notes</span><input className="form-input" value={f.notes} onChange={e => set({ notes: e.target.value })} /></label>
       </div>
@@ -251,9 +252,9 @@ function LeadView({ lead, stage, sale, people, canEdit, me, today, currency, onC
                 <select className="form-input" value={fu.kind} onChange={e => setFu({ ...fu, kind: e.target.value })}>
                   {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select></label>
-              <label className="pe-field"><span>On</span><input type="date" className="form-input" max={today} value={fu.done_on} onChange={e => setFu({ ...fu, done_on: e.target.value })} /></label>
+              <label className="pe-field"><span>On</span><DateInput className="form-input" max={today} value={fu.done_on} onChange={e => setFu({ ...fu, done_on: e.target.value })} /></label>
               <label className="pe-field" style={{ flex: 2 }}><span>What was said</span><input className="form-input" value={fu.note} onChange={e => setFu({ ...fu, note: e.target.value })} /></label>
-              <label className="pe-field"><span>Next follow-up</span><input type="date" className="form-input" min={today} value={fu.next_follow_up} onChange={e => setFu({ ...fu, next_follow_up: e.target.value })} /></label>
+              <label className="pe-field"><span>Next follow-up</span><DateInput className="form-input" min={today} value={fu.next_follow_up} onChange={e => setFu({ ...fu, next_follow_up: e.target.value })} /></label>
             </div>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy || !fu.note.trim()}
               onClick={() => run(supabase.from('lead_follow_ups').insert({ organization_id: lead.organization_id, lead_id: lead.id, done_on: fu.done_on, kind: fu.kind, note: fu.note.trim(), next_follow_up: fu.next_follow_up || null, done_by: me }),

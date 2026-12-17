@@ -28,6 +28,7 @@ import Modal from '../components/Modal';
 import NumberInput from '../components/NumberInput';
 import ProductPicker from '../components/production/ProductPicker';
 import SalesSettings from '../components/sales/SalesSettings';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load sales. Please try again.";
 const STAGES = { note: 'Note', quotation: 'Quotation', order: 'Order', invoice: 'Invoice', cancelled: 'Cancelled' };
@@ -684,7 +685,7 @@ function SaleEditor({ sale, prefill, note = false, book = false, sold = {}, walk
 
   return (
     <Modal title={<span className="sl-title">{sale ? `${STAGES[sale.stage]} #${sale.sale_no}` : book ? 'Record a sale' : note ? 'New note' : 'New quotation'}
-        <input type="date" className="form-input sl-date" aria-label="Date" max={today} value={date} title={dayOn && dayList.length ? 'The date of every sale in the list' : undefined} onChange={e => changeDate(e.target.value)} /></span>} onClose={onClose} size="xl"
+        <DateInput className="form-input sl-date" aria-label="Date" max={today} value={date} title={dayOn && dayList.length ? 'The date of every sale in the list' : undefined} onChange={e => changeDate(e.target.value)} /></span>} onClose={onClose} size="xl"
       after={dayOn ? <>
         {/* between the sale being recorded and the day's list (2026-11-08) */}
         {dayOn && dayList.length > 0 && <div className="sl-day-add" aria-hidden="true" />}
@@ -823,7 +824,7 @@ function SaleEditor({ sale, prefill, note = false, book = false, sold = {}, walk
           </div>
         )}
         {!book && (!sale || sale.stage === 'quotation') && <div className="form-row">
-          <label className="pe-field" style={{ maxWidth: 240 }}><span>Quotation valid until (optional)</span><input type="date" className="form-input" min={date} value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
+          <label className="pe-field" style={{ maxWidth: 240 }}><span>Quotation valid until (optional)</span><DateInput className="form-input" min={date} value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
         </div>}
 
 
@@ -1192,7 +1193,7 @@ function SaleView({ sale, production = [], proofs = {}, accounts = [], refs, buy
             <> · <span className={owed > 0.01 && sale.due_date < today ? 'text-error' : ''}>due {dateText(sale.due_date)}{owed > 0.01 && sale.due_date < today ? ` — ${Math.round((new Date(today) - new Date(sale.due_date)) / 864e5)} days overdue` : ''}</span>
               {canAt('sales.create', sale.branch_id, null) && dueEdit === null && <button type="button" className="link-btn" style={{ marginLeft: 6 }} onClick={() => setDueEdit(sale.due_date)}>change</button>}
               {dueEdit !== null && <>
-                <input type="date" className="form-input" style={{ display: 'inline-block', width: 150, marginLeft: 6 }} min={sale.sale_date} value={dueEdit} onChange={e => setDueEdit(e.target.value)} />
+                <DateInput className="form-input" style={{ display: 'inline-block', width: 150, marginLeft: 6 }} min={sale.sale_date} value={dueEdit} onChange={e => setDueEdit(e.target.value)} />
                 <button type="button" className="btn btn-primary btn-sm" style={{ marginLeft: 4 }} disabled={busy || !dueEdit} onClick={async () => { if (await run(() => supabase.rpc('set_sale_due_date', { p_sale: sale.id, p_due: dueEdit }))) setDueEdit(null); }}>Save</button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDueEdit(null)}>Cancel</button>
               </>}
@@ -1311,7 +1312,7 @@ function SaleView({ sale, production = [], proofs = {}, accounts = [], refs, buy
             </div>
             <div className="form-row">
               <label className="pe-field"><span>Amount (up to {money(owed)})</span><NumberInput step="any" min="0" className="form-input" value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} /></label>
-              <label className="pe-field"><span>Date</span><input type="date" className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
+              <label className="pe-field"><span>Date</span><DateInput className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
             </div>
             {(sale.lines || []).length > 1 && (
               <label className="pe-field"><span>For</span>
@@ -1435,7 +1436,7 @@ function DeliveryModal({ sale, refs, money, today, doneOf, canLeave, per, onClos
         {/* the details first (2026-11-21, the user): date, store, who collected and the truck — then what leaves */}
         <div className="form-row">
         <label className="pe-field" style={{ maxWidth: 200 }}><span>Date</span>
-          <input type="date" className="form-input" min={sale.sale_date} max={today} value={leftOn} onChange={e => setLeftOn(e.target.value)} /></label>
+          <DateInput className="form-input" min={sale.sale_date} max={today} value={leftOn} onChange={e => setLeftOn(e.target.value)} /></label>
         {stores.length > 1 && (
           <label className="pe-field" style={{ maxWidth: 260 }}><span>Leaving from {!storePicked && <span className="text-error">(choose)</span>}</span>
             {/* a dropdown, Yard first; nothing chosen until the user picks (2026-11-19, the user) */}
@@ -1850,7 +1851,7 @@ function CorrectModal({ sale, refs, accounts, money, today, per, direct, onClose
       <div className="modal-form">
         <p className="text-xs text-muted">{direct ? 'Applies at once.' : 'Goes to Approvals.'} The old version is kept.</p>
         <div className="form-row">
-          <label className="pe-field"><span>Date</span><input type="date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} /></label>
+          <label className="pe-field"><span>Date</span><DateInput className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} /></label>
           <label className="pe-field"><span>Site</span><input className="form-input" value={site} onChange={e => setSite(e.target.value)} /></label>
           <label className="pe-field"><span>EFD receipt</span><input className="form-input" value={efd} onChange={e => setEfd(e.target.value)} /></label>
         </div>
@@ -1901,7 +1902,7 @@ function CorrectModal({ sale, refs, accounts, money, today, per, direct, onClose
                     <option value="">{METHODS[x.pm.method]}</option>
                     {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>) : METHODS[x.pm.method]}</td>
-                <td><input type="date" className="form-input" max={today} disabled={x.remove} value={x.paid_on} onChange={e => setPays(ps => ps.map((y, j) => (j === i ? { ...y, paid_on: e.target.value } : y)))} /></td>
+                <td><DateInput className="form-input" max={today} disabled={x.remove} value={x.paid_on} onChange={e => setPays(ps => ps.map((y, j) => (j === i ? { ...y, paid_on: e.target.value } : y)))} /></td>
                 <td><input className="form-input" style={{ width: 100 }} disabled={x.remove} value={x.receipt_no} onChange={e => setPays(ps => ps.map((y, j) => (j === i ? { ...y, receipt_no: e.target.value } : y)))} /></td>
                 <td><label className="text-xs flex items-center gap-4"><input type="checkbox" checked={x.remove} onChange={e => setPays(ps => ps.map((y, j) => (j === i ? { ...y, remove: e.target.checked } : y)))} /> remove</label></td>
               </tr>

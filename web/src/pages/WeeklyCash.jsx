@@ -21,6 +21,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import Modal from '../components/Modal';
 import NumberInput from '../components/NumberInput';
+import DateInput from '../components/DateInput';
 
 const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 const r2 = n => Math.round(n * 100) / 100;
@@ -770,7 +771,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
         {/* top: the report's date on the left; status and the importer on the right (2026-11-15, the user) */}
         <div className="wc-top">
           {editable
-            ? <label className="pe-field"><span title="The Saturday the report is made">Report date</span><input type="date" className="form-input" value={week} onChange={e => setWeek(saturdayOf(e.target.value))} /></label>
+            ? <label className="pe-field"><span title="The Saturday the report is made">Report date</span><DateInput className="form-input" value={week} onChange={e => setWeek(saturdayOf(e.target.value))} /></label>
             : <span className="pl-help">{dateText(week)}</span>}
           {editable && firstEver && !sheetLW?.length && (
             <label className="pe-field" title="The first week in MOIS: the cash left on this date. Importing the branch's sheet fills it."><span>Balance on this date</span>
@@ -872,7 +873,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
         )}
         {!isNew && st === 'approved' && canAt('cash.approve', branchId) && (
           <div className="form-row">
-            <label className="pe-field"><span>Sent on</span><input type="date" className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
+            <label className="pe-field"><span>Sent on</span><DateInput className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
             <label className="pe-field"><span>Amount sent</span><NumberInput step="any" min="0" className="form-input" placeholder={String(approvedTotal)} value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} /></label>
             <label className="pe-field"><span>Reference (optional)</span><input className="form-input" value={pay.reference} onChange={e => setPay({ ...pay, reference: e.target.value })} /></label>
           </div>

@@ -8,6 +8,7 @@ import { categoryTools, productOrder } from '../../lib/categories';
 import NumberInput from '../NumberInput';
 import ProductPicker from './ProductPicker';
 import { dateText } from '../../lib/format';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(v));
 const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
@@ -288,7 +289,7 @@ export default function CapacityPlanner({ refs, recipes, branchId, today, usage 
             <label className="po-field"><span className="pl-label">Customer / reference</span>
               <input className="form-input" value={draft.reference} placeholder="e.g. Mr Juma — house in Area D" onChange={e => setDraft(d => ({ ...d, reference: e.target.value }))} /></label>
             <label className="po-field"><span className="pl-label">Due date</span>
-              <input type="date" className="form-input" value={draft.due_date} min={today} onChange={e => setDraft(d => ({ ...d, due_date: e.target.value }))} /></label>
+              <DateInput className="form-input" value={draft.due_date} min={today} onChange={e => setDraft(d => ({ ...d, due_date: e.target.value }))} /></label>
           </div>
           {draft.lines.length === 0 ? <div className="pl-empty">No products yet.</div> : (
             <div className="po-lines">

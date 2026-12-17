@@ -15,6 +15,7 @@ import { peopleOf, labourNorm } from '../components/production/BatchNotes';
 import { formatMoney, dateText, tableDate } from '../lib/format';
 import { useSessionPeriod } from '../lib/sessionPeriod';
 import { weekPeriods, weekRange, weekLabel } from '../lib/periods';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load the production ledger. Please try again.";
 const STAGES = ['Curing', 'Ready', 'Released', 'Void'];
@@ -266,8 +267,8 @@ export default function ProductionLedger() {
           extra={[['quarter', 'This quarter'], ['year', 'This year'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time'], ['custom', 'Dates…']]} />
         {period === 'custom' && (
           <>
-            <input type="date" className="form-input" aria-label="From" max={to} value={from} onChange={e => setFrom(e.target.value)} />
-            <input type="date" className="form-input" aria-label="To" min={from} max={today} value={to} onChange={e => setTo(e.target.value)} />
+            <DateInput className="form-input" aria-label="From" max={to} value={from} onChange={e => setFrom(e.target.value)} />
+            <DateInput className="form-input" aria-label="To" min={from} max={today} value={to} onChange={e => setTo(e.target.value)} />
           </>
         )}
         <div className="filter-chips">

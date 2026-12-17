@@ -7,6 +7,7 @@ import { dbErrorMessage } from '../../lib/masterData';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
 import DropDetails from '../DropDetails';
+import DateInput from '../DateInput';
 
 /*
  * Customer orders (141, 2026-11-22, the user): on a sale — what it waits for, and the production made for it.
@@ -274,7 +275,7 @@ function MakeModal({ sale, refs, rows, paid, nameOf, needOf, onClose, onSaved })
             })}
           </tbody>
         </table>
-        <label className="pe-field" style={{ maxWidth: 220 }}><span>Needed by</span><input type="date" className="form-input" value={due} onChange={e => setDue(e.target.value)} /></label>
+        <label className="pe-field" style={{ maxWidth: 220 }}><span>Needed by</span><DateInput className="form-input" value={due} onChange={e => setDue(e.target.value)} /></label>
         <p className="pl-help">It becomes a production order in the Planner, named for this order; batches cast against it show here. Pieces made join the general stock.</p>
       </div>
     </Modal>

@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { formatAmount, tableDate } from '../../lib/format';
 import { dbErrorMessage } from '../../lib/masterData';
 import { orgToday } from '../../lib/inventory';
+import DateInput from '../DateInput';
 
 export const RATE_NAME = { paye: 'PAYE', nssf_employee: 'NSSF — employee', nssf_employer: 'NSSF — employer', wcf: 'WCF', sdl: 'SDL' };
 const RATE_HELP = {
@@ -129,7 +130,7 @@ function RateForm({ rate, today, busy, onCancel, onSave }) {
           <select className="form-input" value={f.code} disabled={!isNew} onChange={e => set({ code: e.target.value })}>
             {ORDER.map(c => <option key={c} value={c}>{RATE_NAME[c]}</option>)}
           </select></label>
-        <label className="pe-field"><span>Applies from</span><input type="date" className="form-input" value={f.effective_from} onChange={e => set({ effective_from: e.target.value })} /></label>
+        <label className="pe-field"><span>Applies from</span><DateInput className="form-input" value={f.effective_from} onChange={e => set({ effective_from: e.target.value })} /></label>
         {f.code !== 'paye' && <label className="pe-field"><span>Percent of gross pay</span><input className="form-input" inputMode="decimal" value={f.rate} onChange={e => set({ rate: e.target.value })} /></label>}
         {f.code === 'sdl' && <label className="pe-field"><span>From how many employees</span><input className="form-input" inputMode="numeric" value={f.min_employees} onChange={e => set({ min_employees: e.target.value })} /></label>}
       </div>

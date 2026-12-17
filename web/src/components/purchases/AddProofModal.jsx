@@ -6,6 +6,7 @@ import { proofName, extOf } from '../../lib/proofName';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
 import ProofBox from '../ProofBox';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(v));
 
@@ -43,7 +44,7 @@ export default function AddProofModal({ x, organization, today, money, onClose, 
         <button type="button" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={save}>Keep the proof</button></>}>
       <div className="modal-form">
         <div className="form-row">
-          <label className="pe-field"><span>Paid on</span><input type="date" className="form-input" max={today} value={paidOn} onChange={e => setPaidOn(e.target.value)} /></label>
+          <label className="pe-field"><span>Paid on</span><DateInput className="form-input" max={today} value={paidOn} onChange={e => setPaidOn(e.target.value)} /></label>
           <label className="pe-field"><span>Amount (optional)</span><NumberInput className="form-input" min="0" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         </div>
         <ProofBox file={file} onFile={f => setFile(f && f.size > 10 * 1024 * 1024 ? file : f)} text={sms} onText={setSms} />

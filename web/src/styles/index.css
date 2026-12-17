@@ -3488,3 +3488,9 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .pe-price { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* the initials menu hangs 6px below its button: a bridge so crossing the gap doesn't close it (2026-12-17) */
 .tm-user .tm-drop::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+/* the MOIS date box: dd/mm/yyyy text + calendar button over the browser's picker (2026-12-17) */
+.date-input { position: relative; display: inline-flex; align-items: center; width: 100%; min-width: 132px; }
+.date-input > .form-input, .date-input > input[type="text"] { width: 100%; padding-right: 34px; }
+.date-input-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.date-input-btn:hover:not(:disabled) { background: var(--bg-sidebar-hover); color: var(--text-primary); }
+.date-input-native { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; z-index: -1; border: 0; padding: 0; }

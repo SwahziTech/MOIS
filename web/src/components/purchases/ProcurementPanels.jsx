@@ -13,6 +13,7 @@ import NumberInput from '../NumberInput';
 import ProofBox from '../ProofBox';
 import { proofName, extOf } from '../../lib/proofName';
 import { useStockNow, stockText } from './OrderDetail';
+import DateInput from '../DateInput';
 
 const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 const r2 = n => Math.round(n * 100) / 100;
@@ -465,7 +466,7 @@ function EditOrderModal({ po, refs, onClose, onSaved }) {
           </tbody>
         </table>
         <div className="form-row">
-          <label className="pe-field"><span>Expected</span><input type="date" className="form-input" value={expected} onChange={e => setExpected(e.target.value)} /></label>
+          <label className="pe-field"><span>Expected</span><DateInput className="form-input" value={expected} onChange={e => setExpected(e.target.value)} /></label>
           <label className="pe-field" style={{ flex: 2 }}><span>Notes</span><input className="form-input" value={notes} onChange={e => setNotes(e.target.value)} /></label>
         </div>
       </div>
@@ -550,7 +551,7 @@ function AskModal({ refs, branchId, cats, onClose, onSaved }) {
       <div className="modal-form">
         <RequestLines refs={refs} branchId={branchId} cats={cats} lines={lines} setLines={setLines} active={active} suggestFor={suggestFor} />
         <div className="form-row">
-          <label className="pe-field"><span>Needed by (optional)</span><input type="date" className="form-input" value={neededBy} onChange={e => setNeededBy(e.target.value)} /></label>
+          <label className="pe-field"><span>Needed by (optional)</span><DateInput className="form-input" value={neededBy} onChange={e => setNeededBy(e.target.value)} /></label>
           <label className="pe-field" style={{ flex: 2 }}><span>Why / notes (optional)</span><input className="form-input" value={notes} onChange={e => setNotes(e.target.value)} /></label>
         </div>
       </div>
@@ -783,7 +784,7 @@ function OrderModal({ refs, branchId, request, approve = false, onClose, onSaved
             </select>
             {supplierId === '__new' && <input className="form-input mt-4" placeholder="The supplier's name" value={newSupplier} onChange={e => setNewSupplier(e.target.value)} />}</label>
           )}
-          <label className="pe-field"><span>Expected (optional)</span><input type="date" className="form-input" value={expected} onChange={e => setExpected(e.target.value)} /></label>
+          <label className="pe-field"><span>Expected (optional)</span><DateInput className="form-input" value={expected} onChange={e => setExpected(e.target.value)} /></label>
         </div>
         {(lines.length > 0 || !request) && <MaterialLines refs={refs} branchId={branchId} lines={lines} setLines={setLines} withPrice />}
         {expenseLines.length > 0 && (
@@ -884,7 +885,7 @@ export function PayPurchaseModal({ purchase, total, supplierName, accounts, curr
         {payments.length > 0 && <div className="pl-help">{payments.map(p => `${dateText(p.paid_on)}: ${money(Number(p.amount))}${p.kind === 'at_purchase' ? ' (with the purchase)' : ''}`).join(' · ')}</div>}
         <div className="form-row">
           <label className="pe-field"><span>Amount</span><NumberInput step="any" min="0" className="form-input" autoFocus value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
-          <label className="pe-field"><span>Paid on</span><input type="date" className="form-input" max={today} value={f.paid_on} onChange={e => setF({ ...f, paid_on: e.target.value })} /></label>
+          <label className="pe-field"><span>Paid on</span><DateInput className="form-input" max={today} value={f.paid_on} onChange={e => setF({ ...f, paid_on: e.target.value })} /></label>
         </div>
         <div className="form-row">
           <label className="pe-field"><span>Paid from</span>

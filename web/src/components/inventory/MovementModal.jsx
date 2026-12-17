@@ -11,6 +11,7 @@ import { findRepeats, planOpeningFix, runSteps } from '../../lib/doubleEntry';
 import { fitsStore } from './DoubleEntry';
 import NumberInput from '../NumberInput';
 import { dateText } from '../../lib/format';
+import DateInput from '../DateInput';
 
 const emptyLine = (kind = 'material') => ({ kind, key: '', colorId: '', quantity: '', unitId: '', unitCost: '', direction: 'remove' });
 // A new line's type follows the store: products in a finished-goods store, materials elsewhere
@@ -304,7 +305,7 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
             ) : (
               <div className="form-group">
                 <label className="form-label" htmlFor="mv-date">Date</label>
-                <input id="mv-date" type="date" className="form-input" max={today} value={date} disabled={!canBackdate}
+                <DateInput id="mv-date" className="form-input" max={today} value={date} disabled={!canBackdate}
                   onChange={e => setDate(e.target.value)} />
                 <span className="form-hint">{canBackdate ? (date < today ? 'Earlier date: stock is checked as of then and at every later date.' : 'Today, or an earlier date if this happened before.') : 'Today only — earlier dates need stock-adjustment permission.'}</span>
               </div>
@@ -316,7 +317,7 @@ export default function MovementModal({ type, refs, balances, defaultWarehouseId
             ) : type === 'transfer' ? (
               <div className="form-group">
                 <label className="form-label" htmlFor="mv-date">Date</label>
-                <input id="mv-date" type="date" className="form-input" max={today} value={date} disabled={!canBackdate}
+                <DateInput id="mv-date" className="form-input" max={today} value={date} disabled={!canBackdate}
                   onChange={e => setDate(e.target.value)} />
                 <span className="form-hint">{canBackdate ? (date < today ? 'Earlier date: stock is checked as of then and at every later date.' : 'Today, or an earlier date if this happened before.') : 'Today only — earlier dates need stock-adjustment permission.'}</span>
               </div>

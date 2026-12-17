@@ -15,6 +15,7 @@ import ProofBox from '../ProofBox';
 import { proofName, extOf } from '../../lib/proofName';
 import { loadOrdersToPay } from '../../lib/directorBoard';
 import AddProofModal from '../purchases/AddProofModal';
+import DateInput from '../DateInput';
 
 /*
  * What directors pay (106, 2026-11-04, the user): one Pay window — choose what
@@ -211,7 +212,7 @@ export function PayModal({ onClose, onSaved, preset = null }) {
                 {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select></label>
           )}
-          <label className="pe-field"><span>Date</span><input type="date" className="form-input" max={today} value={paidOn} onChange={e => setPaidOn(e.target.value)} /></label>
+          <label className="pe-field"><span>Date</span><DateInput className="form-input" max={today} value={paidOn} onChange={e => setPaidOn(e.target.value)} /></label>
         </div>
         {chosen?.payTo && <PayTo key={chosen.id} payTo={chosen.payTo} amount={num(amount)} reference={chosen.reference} money={money} onReference={setPayRef} onDetails={setPayDetails} />}
         <ProofBox file={file} onFile={f => pick({ target: { files: f ? [f] : [], value: '' } })} text={sms} onText={setSms} />

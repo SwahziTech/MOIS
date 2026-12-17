@@ -5,6 +5,7 @@ import { formatAmount, formatMoneyShort, tableDate } from '../../lib/format';
 import { dbErrorMessage } from '../../lib/masterData';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
+import DateInput from '../DateInput';
 
 /*
  * Advances and loans (Staff (HR) Part 2, migration 090): given once — paid
@@ -122,7 +123,7 @@ function AdvanceModal({ staff, branchId, today, money, onClose, onSaved }) {
             <option value="">Choose…</option>{[...staff].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(s => <option key={s.id} value={s.id}>{s.full_name}</option>)}
           </select></label>
         <div className="form-row">
-          <label className="pe-field"><span>Given on</span><input type="date" className="form-input" max={today} value={f.given_on} onChange={e => set({ given_on: e.target.value })} /></label>
+          <label className="pe-field"><span>Given on</span><DateInput className="form-input" max={today} value={f.given_on} onChange={e => set({ given_on: e.target.value })} /></label>
           <label className="pe-field"><span>Amount</span><NumberInput step="any" min="0" className="form-input" value={f.amount} onChange={e => set({ amount: e.target.value })} /></label>
           <label className="pe-field"><span>Take back a pay sheet</span><NumberInput step="any" min="0" className="form-input" placeholder="all at once" value={f.installment} onChange={e => set({ installment: e.target.value })} /></label>
         </div>

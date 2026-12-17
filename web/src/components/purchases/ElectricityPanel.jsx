@@ -11,6 +11,7 @@ import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
+import DateInput from '../DateInput';
 
 const units = v => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v);
 const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
@@ -243,7 +244,7 @@ export function ReadingsModal({ meters, readings, today, onClose, onSaved }) {
         <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
         <button type="button" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={save}>Save</button></>}>
       <div className="modal-form">
-        <label className="pe-field" style={{ maxWidth: 200 }}><span>Day</span><input type="date" className="form-input" max={today} value={day} onChange={e => { setDay(e.target.value); setVals({}); }} /></label>
+        <label className="pe-field" style={{ maxWidth: 200 }}><span>Day</span><DateInput className="form-input" max={today} value={day} onChange={e => { setDay(e.target.value); setVals({}); }} /></label>
         <table className="rd-table">
           <thead><tr><th>Meter</th><th className="num">Morning (asubuhi)</th><th className="num">Evening (jioni)</th><th className="num">Used</th></tr></thead>
           <tbody>
@@ -289,7 +290,7 @@ function FixModal({ row, name, today, onClose, onDone }) {
         <button type="button" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy || num(f.reading) === null || !f.read_on} onClick={go}>Save</button></>}>
       <div className="modal-form">
         <div className="form-row">
-          <label className="pe-field"><span>Day</span><input type="date" className="form-input" max={today} value={f.read_on} onChange={e => setF({ ...f, read_on: e.target.value })} /></label>
+          <label className="pe-field"><span>Day</span><DateInput className="form-input" max={today} value={f.read_on} onChange={e => setF({ ...f, read_on: e.target.value })} /></label>
           <label className="pe-field"><span>When</span>
             <select className="form-input" value={f.slot} onChange={e => setF({ ...f, slot: e.target.value })}>
               <option value="morning">Morning (asubuhi)</option><option value="evening">Evening (jioni)</option>
@@ -422,7 +423,7 @@ export function BuyModal({ q, meterName, today, money, onClose, onSaved }) {
           <label className="pe-field"><span>Token number</span><input className="form-input" value={f.token_no} onChange={e => setF({ ...f, token_no: e.target.value })} /></label></div>
         <div className="form-row">{field('vat', 'VAT')}{field('ewura', 'EWURA levy')}{field('rea', 'REA levy')}{field('debt', 'Old debt taken off')}</div>
         <div className="form-row">
-          <label className="pe-field"><span>Bought on</span><input type="date" className="form-input" max={today} value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+          <label className="pe-field"><span>Bought on</span><DateInput className="form-input" max={today} value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
           <label className="pe-field"><span>At</span><input type="time" className="form-input" value={f.time} onChange={e => setF({ ...f, time: e.target.value })} /></label>
           <label className="pe-field"><span>Receipt / transaction ref.</span><input className="form-input" value={f.ref} onChange={e => setF({ ...f, ref: e.target.value })} /></label>
         </div>

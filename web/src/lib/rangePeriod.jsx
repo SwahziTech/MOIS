@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSessionPeriod } from './sessionPeriod';
 import { periodRange } from './periods';
 import PeriodBar from '../components/PeriodBar';
+import DateInput from '../components/DateInput';
 
 /*
  * A page whose period is a date range (Reports, Statements, Cash flow, Print lists, a customer's
@@ -19,9 +20,9 @@ export function useRangePeriod(id, today, { fallback = 'month', start = null } =
       <PeriodBar value={key} onChange={setKey} today={today} extra={extra} range={[from, to === '9999-12-31' ? today : to]} />
       {key === 'custom' && (
         <div className="period-custom">
-          <input type="date" className="form-input" aria-label="From" max={custom[1]} value={custom[0]} onChange={e => setCustom([e.target.value || custom[0], custom[1]])} />
+          <DateInput className="form-input" aria-label="From" max={custom[1]} value={custom[0]} onChange={e => setCustom([e.target.value || custom[0], custom[1]])} />
           <span className="pl-help">to</span>
-          <input type="date" className="form-input" aria-label="To" min={custom[0]} max={today} value={custom[1]} onChange={e => setCustom([custom[0], e.target.value || custom[1]])} />
+          <DateInput className="form-input" aria-label="To" min={custom[0]} max={today} value={custom[1]} onChange={e => setCustom([custom[0], e.target.value || custom[1]])} />
         </div>
       )}
     </>

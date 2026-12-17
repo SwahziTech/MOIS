@@ -8,6 +8,7 @@ import { formatAmount, tableDate } from '../../lib/format';
 import NumberInput from '../NumberInput';
 import { findColumns, cellDate, cellNumber } from '../../lib/fileRead';
 import { bestMatch, words } from '../../lib/dailyReport';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 const r2 = n => Math.round(n * 100) / 100;
@@ -60,7 +61,11 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
     .sort((a, b) => a.name.localeCompare(b.name)), [refs, branchId]);
   const productOf = id => refs.items[`p:${id}`];
   const used = r => !!(r.productId || num(r.qty) || r.buyer.trim() || num(r.paid) || r.receipt.trim());
-  const customerOf = name => customers.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+  // the Customer box takes a name, a phone, or both ("Juma 0712 345 678")
+  const phoneIn = t => (String(t).match(/(\+?\d[\d\s-]{8,}\d)/)?.[1] ?? '').replace(/[\s-]/g, '');
+  const buyerName = t => String(t).replace(/(\+?\d[\d\s-]{8,}\d)/, '').replace(/\s+/g, ' ').trim();
+  const customerOf = name => { const n = buyerName(name).toLowerCase(); const p = phoneIn(name);
+    return customers.find(c => (n && c.name.trim().toLowerCase() === n) || (!n && p && String(c.phone ?? '').replace(/[\s-]/g, '') === p)); };
   const set = (key, patch) => setRows(rs => rs.map(r => (r.key === key ? { ...r, ...patch } : r)));
 
   // a file read on the page (Excel, Word, typed PDF — 2026-12-17): its table fills the grid, headings matched
@@ -101,11 +106,13 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
     setFileNote(`${out.length} row${out.length === 1 ? '' : 's'} filled from ${loaded.name}${unknown ? ` — ${unknown} item${unknown === 1 ? '' : 's'} not matched, choose them in the red boxes` : ''}. Check every row before saving.`);
   }, [loaded?.seq, accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // rows → sales: same date and receipt number = one sale; the first row carries the buyer, account and EFD
+  // rows → sales (2026-12-17, the user: no receipt or phone columns): same date + same named customer = one sale
+  // (a receipt read from a file still groups); a walk-in row is a sale of its own. The first row carries the account and EFD
   const sales = useMemo(() => {
     const out = []; const byKey = {};
     for (const r of rows.filter(used)) {
-      const k = r.receipt.trim() ? `${r.date}|${r.receipt.trim().toLowerCase()}` : r.key;
+      const who = buyerName(r.buyer).toLowerCase();
+      const k = r.receipt.trim() ? `${r.date}|r|${r.receipt.trim().toLowerCase()}` : who && who !== 'walk-in' && who !== 'walk in' ? `${r.date}|c|${who}` : r.key;
       if (!byKey[k]) { byKey[k] = { key: k, first: r, rows: [] }; out.push(byKey[k]); }
       byKey[k].rows.push(r);
     }
@@ -154,7 +161,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
         const f = s.first; const c = customerOf(f.buyer);
         return {
           sale_date: f.date,
-          ...(c ? { customer_id: c.id } : { walk_in_name: f.buyer.trim(), walk_in_phone: f.phone.trim() }),
+          ...(c ? { customer_id: c.id } : { walk_in_name: buyerName(f.buyer), walk_in_phone: phoneIn(f.buyer) || f.phone.trim() }),
           lines: s.rows.map(r => ({ productId: r.productId, colorId: r.colorId, quantity: String(num(r.qty)), price: num(r.price) != null ? String(num(r.price)) : '' })),
           payments: s.paid > 0 ? [{ accountId: f.accountId, amount: String(s.paid), receiptNo: f.receipt.trim() }] : [],
           efd_receipt_no: f.efd.trim(),
@@ -176,7 +183,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       <div className="card"><div className="table-container">
         <table className="ru-grid">
           <thead><tr>
-            {past && <th>Date</th>}<th>Receipt</th><th>Customer</th><th>Phone</th><th>Product</th><th>Colour</th>
+            {past && <th>Date</th>}<th>Customer</th><th>Product</th><th>Colour</th>
             <th className="num">Qty</th><th className="num">Price (TZS)</th><th className="num">Paid (TZS)</th><th>Account</th><th>EFD no</th><th />
           </tr></thead>
           <tbody>
@@ -189,13 +196,9 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
               const below = lp != null && num(r.price) != null && num(r.price) < lp;
               return (
                 <tr key={r.key}>
-                  {past && <td><input type="date" className={`form-input${bad(miss.date)}`} max={today} aria-label="Date" value={r.date} onChange={e => set(r.key, { date: e.target.value })} /></td>}
-                  <td><input className="form-input" style={{ minWidth: 70 }} aria-label="Receipt no" value={r.receipt} onChange={e => set(r.key, { receipt: e.target.value })} /></td>
-                  {same ? <td colSpan={2} className="ru-same">same sale ↑</td> : <>
-                    <td><input className="form-input" list="ru-customers" aria-label="Customer" placeholder="Walk-in" value={r.buyer} onChange={e => set(r.key, { buyer: e.target.value })} />
-                      {r.buyer.trim() && <span className="pl-help">{customerOf(r.buyer) ? 'customer' : 'walk-in'}</span>}</td>
-                    <td><input className="form-input" inputMode="tel" aria-label="Phone" value={r.phone} onChange={e => set(r.key, { phone: e.target.value })} /></td>
-                  </>}
+                  {past && <td><DateInput className={`form-input${bad(miss.date)}`} max={today} aria-label="Date" value={r.date} onChange={e => set(r.key, { date: e.target.value })} /></td>}
+                  <td><input className="form-input" list="ru-customers" aria-label="Customer" placeholder="Walk-in, name or phone" value={r.buyer} onChange={e => set(r.key, { buyer: e.target.value })} />
+                    {same ? <span className="pl-help">same sale ↑</span> : r.buyer.trim() && <span className="pl-help">{customerOf(r.buyer) ? 'customer' : 'walk-in'}</span>}</td>
                   <td><select className={`form-input${bad(miss.product)}`} aria-label="Product" value={r.productId} onChange={e => set(r.key, { productId: e.target.value, colorId: '' })}>
                     <option value="">Choose…</option>
                     {carried.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -226,7 +229,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       </div>
         <div className="card-body ru-grid-foot">
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setRows(rs => [...rs, ...Array.from({ length: 5 }, () => blank(past ? rs.filter(used).at(-1)?.date ?? '' : day))])}><Plus size={14} /> Add 5 rows</button>
-          <span className="pl-help">Same {past ? 'date and ' : ''}receipt = one sale. Empty price = price list.</span>
+          <span className="pl-help">Same {past ? 'date and ' : ''}customer = one sale; each walk-in row is a sale. Empty price = price list.</span>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import { DoubleEntryAlert } from '../components/inventory/DoubleEntry';
 import ItemHistoryModal from '../components/inventory/ItemHistory';
 import { COUNT_QUEUE_KEY } from '../components/reports/StockCountUpload';
 import { dateText } from '../lib/format';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load stock. Please try again.";
 const ACTIONS = ['receipt', 'issue', 'transfer', 'adjustment', 'count', 'opening_balance'];
@@ -181,7 +182,7 @@ export default function Stock() {
       actions={
         <label className="text-sm flex items-center gap-8" style={{ whiteSpace: 'nowrap' }}>
           Stock as of
-          <input type="date" className="form-input" style={{ width: 'auto' }} max={today} value={asOfDate || today}
+          <DateInput className="form-input" style={{ width: 'auto' }} max={today} value={asOfDate || today}
             onChange={e => { const d = e.target.value === today ? '' : e.target.value; setAsOfDate(d); setLoading(true); load(d); }} />
         </label>
       }

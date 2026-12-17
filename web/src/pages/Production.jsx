@@ -19,6 +19,7 @@ import DayLog from '../components/production/DayLog';
 import CapacityPlanner from '../components/production/CapacityPlanner';
 import ProductionSettings from '../components/production/ProductionSettings';
 import { dateText, tableDate } from '../lib/format';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load production. Please try again.";
 const num = v => (String(v ?? '').trim() === '' ? null : Number(v));
@@ -385,7 +386,7 @@ function ReleaseModal({ batch, name, refs, reasons, today, minFrom = null, onClo
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="rl-date">Date</label>
-            <input id="rl-date" type="date" className="form-input" min={batch.batch_date} max={today} value={date} onChange={e => setDate(e.target.value)} />
+            <DateInput id="rl-date" className="form-input" min={batch.batch_date} max={today} value={date} onChange={e => setDate(e.target.value)} />
           </div>
         </div>
         <div className="table-container">

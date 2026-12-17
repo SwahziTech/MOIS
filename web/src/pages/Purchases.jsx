@@ -32,6 +32,7 @@ import { SkeletonRow } from '../components/LoadingSpinner';
 import NumberInput from '../components/NumberInput';
 import PeriodSelect, { usePeriod } from '../components/PeriodSelect';
 import { ProofView } from '../components/dashboard/DirectorPayments';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load purchases. Please try again.";
 const PAYMENT_LABEL = { paid: 'Paid', part_paid: 'Part-paid', unpaid: 'Unpaid', void: 'Void' };
@@ -913,7 +914,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="pu-date">{later ? 'Date of the purchase' : 'Date received'}</label>
-                <input id="pu-date" type="date" className="form-input" max={today} value={date} disabled={!canBackdate}
+                <DateInput id="pu-date" className="form-input" max={today} value={date} disabled={!canBackdate}
                   onChange={e => setDate(e.target.value)} />
                 <span className="form-hint">
                   {later ? 'Nothing goes into stock now — record each delivery when it comes.'
@@ -1059,7 +1060,7 @@ function PurchaseModal({ mode, receipt, purchase, materialId, fromOrder, refs, m
             {num(paid) > 0 && (
               <div className="form-group">
                 <label className="form-label" htmlFor="pu-paidon">Paid on</label>
-                <input id="pu-paidon" type="date" className="form-input" max={today} value={paidOn} onChange={e => { setPaidOn(e.target.value); setPaidOnSet(true); }} />
+                <DateInput id="pu-paidon" className="form-input" max={today} value={paidOn} onChange={e => { setPaidOn(e.target.value); setPaidOnSet(true); }} />
               </div>
             )}
           </div>
@@ -1159,7 +1160,7 @@ function DeliveryModal({ purchase, status, refs, organization, canAt, onClose, o
         </table>
         <div className="form-row">
           <label className="pe-field"><span>Date it came</span>
-            <input type="date" className="form-input" min={purchase.purchase_date} max={today} value={date} disabled={!canBackdate} onChange={e => setDate(e.target.value)} /></label>
+            <DateInput className="form-input" min={purchase.purchase_date} max={today} value={date} disabled={!canBackdate} onChange={e => setDate(e.target.value)} /></label>
           <label className="pe-field"><span>Received by</span><input className="form-input" value={who} onChange={e => setWho(e.target.value)} /></label>
         </div>
         {(purchase.deliveries || []).length > 0 && (
@@ -1251,7 +1252,7 @@ function PurchaseDeliveries({ purchase, refs, editing, today, onChanged }) {
           const d = draftOf(r);
           return (
             <tr key={r.id}>
-              <td>{editing ? <input type="date" className="form-input" min={purchase.purchase_date} max={today} value={d.date} onChange={e => setDraft(r, { date: e.target.value })} /> : tableDate(r.date)}</td>
+              <td>{editing ? <DateInput className="form-input" min={purchase.purchase_date} max={today} value={d.date} onChange={e => setDraft(r, { date: e.target.value })} /> : tableDate(r.date)}</td>
               <td>{r.items.map(i => (
                 <div key={i.itemId}>{editing
                   ? <><NumberInput step="any" min="0" className="form-input" style={{ width: 90, display: 'inline-block' }} value={d.qty[i.itemId] ?? ''} onChange={e => setDraft(r, { qty: { ...d.qty, [i.itemId]: e.target.value } })} /> {refs?.unitById[i.unitId]?.symbol ?? ''} {refs?.items['m:' + i.materialId]?.name ?? ''}</>

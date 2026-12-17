@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { dbErrorMessage } from '../../lib/masterData';
 import { formatAmount, tableDate } from '../../lib/format';
 import NumberInput from '../NumberInput';
+import DateInput from '../DateInput';
 
 const SHOWN = 30;
 
@@ -51,7 +52,7 @@ export default function OvertimePanel({ person, today, canRecord, onChanged }) {
   const unpaid = (rows || []).filter(r => !r.paid_on).reduce((t, r) => t + Number(r.amount), 0);
   const editRow = key => (
     <tr key={key} className="ot-edit">
-      <td><input type="date" className="form-input" aria-label="Date" max={today} value={editing?.work_date ?? ''} onChange={e => setEditing({ ...editing, work_date: e.target.value })} /></td>
+      <td><DateInput className="form-input" aria-label="Date" max={today} value={editing?.work_date ?? ''} onChange={e => setEditing({ ...editing, work_date: e.target.value })} /></td>
       <td><input className="form-input" aria-label="Note" placeholder="e.g. stayed 3 hours" value={editing?.note ?? ''} onChange={e => setEditing({ ...editing, note: e.target.value })}
         onKeyDown={e => { if (e.key === 'Enter') saveRow(e); }} /></td>
       <td className="num"><NumberInput step="any" min="0" className="form-input" aria-label="Amount" autoFocus value={editing?.amount ?? ''} onChange={e => setEditing({ ...editing, amount: e.target.value })}

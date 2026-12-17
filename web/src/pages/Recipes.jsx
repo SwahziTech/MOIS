@@ -14,6 +14,7 @@ import { EntityHistory } from '../components/master/EntityPanels';
 import { ScrollText, Search, Plus, Trash2 } from 'lucide-react';
 import NumberInput from '../components/NumberInput';
 import { dateText, tableDate } from '../lib/format';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load this page. Please try again.";
 
@@ -603,7 +604,7 @@ function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versi
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="rec-date">Effective from</label>
-                  <input id="rec-date" type="date" className="form-input" value={effective} onChange={e => setEffective(e.target.value)} />
+                  <DateInput id="rec-date" className="form-input" value={effective} onChange={e => setEffective(e.target.value)} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="rec-notes">What changed and why</label>

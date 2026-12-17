@@ -8,6 +8,7 @@ import { orgToday } from '../../lib/inventory';
 import { parseLukuReceipt } from '../../lib/lukuReceipt';
 import Modal from '../Modal';
 import NumberInput from '../NumberInput';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(v));
 const round2 = n => Math.round(n * 100) / 100;
@@ -203,7 +204,7 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
           )}
           <div className="form-group">
             <label className="form-label" htmlFor="ex-date">Date</label>
-            <input id="ex-date" type="date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} />
+            <DateInput id="ex-date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="ex-cat">Category</label>
@@ -330,7 +331,7 @@ export default function ExpenseModal({ expense, prefill, branchId, categories, s
           {num(paid) > 0 && (
             <div className="form-group">
               <label className="form-label" htmlFor="ex-paidon">Paid on</label>
-              <input id="ex-paidon" type="date" className="form-input" max={today} value={paidOn}
+              <DateInput id="ex-paidon" className="form-input" max={today} value={paidOn}
                 onChange={e => { setPaidOn(e.target.value); setPaidOnSet(true); }} />
             </div>
           )}

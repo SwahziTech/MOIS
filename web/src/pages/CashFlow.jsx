@@ -16,6 +16,7 @@ import { PageTabs } from '../components/ListControls';
 import ErrorState from '../components/ErrorState';
 import Modal from '../components/Modal';
 import NumberInput from '../components/NumberInput';
+import DateInput from '../components/DateInput';
 
 const KIND = { sale: 'Sale payment', topup: 'Weekly cash from directors', purchase: 'Supplier payment', wages: 'Wages', statutory: 'PAYE · NSSF · WCF · SDL', expense: 'Expense' };
 const ACCOUNT_KIND = { cash: 'Cash', bank: 'Bank', mobile_money: 'Mobile money' };
@@ -307,7 +308,7 @@ function OpeningBalances({ accounts, canSet, today, onClose, onSaved }) {
                 <tr key={a.id}>
                   <td><strong>{a.name}</strong><div className="pl-help">{ACCOUNT_KIND[a.kind]}</div></td>
                   <td className="num"><NumberInput step="any" className="form-input" style={{ width: 160 }} disabled={!canSet} value={f[a.id].balance} onChange={e => setF(x => ({ ...x, [a.id]: { ...x[a.id], balance: e.target.value } }))} /></td>
-                  <td><input type="date" className="form-input" max={today} disabled={!canSet} value={f[a.id].date} onChange={e => setF(x => ({ ...x, [a.id]: { ...x[a.id], date: e.target.value } }))} /></td>
+                  <td><DateInput className="form-input" max={today} disabled={!canSet} value={f[a.id].date} onChange={e => setF(x => ({ ...x, [a.id]: { ...x[a.id], date: e.target.value } }))} /></td>
                 </tr>
               ))}
             </tbody>

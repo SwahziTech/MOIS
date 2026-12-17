@@ -13,6 +13,7 @@ import NumberInput from '../NumberInput';
 import SalesUpload from './SalesUpload';
 import { canRead, readFileRows } from '../../lib/fileRead';
 import StockCountUpload from './StockCountUpload';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 const KINDS = [['production', 'Production report'], ['sales', 'Sales sheet'], ['stock', 'Stock count'], ['past_sales', 'Past sales']];
@@ -270,7 +271,7 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
           <span className="pl-help">{files.length ? 'Kept with the day when you save.' : kind === 'production' ? 'Photo or PDF of the report; paste its text below.' : kind === 'stock' ? 'Photos of the count sheet; type the rows below.' : 'Photos of the sales book; type the rows below.'}</span>
           {readNote && <span className={`pl-help${/^Couldn|^Nothing/.test(readNote) ? ' text-warning' : ''}`}>{readNote}</span>}
           <label className="pe-field" style={{ maxWidth: 200, marginTop: 8 }}><span>{kind === 'past_sales' ? 'Day the pages were uploaded' : kind === 'stock' ? 'Day of the count' : 'Day of the report'}</span>
-            <input type="date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value || today)} /></label>
+            <DateInput className="form-input" max={today} value={date} onChange={e => setDate(e.target.value || today)} /></label>
           {kind === 'production' && read?.readDate && read.readDate !== date && <span className="pl-help text-warning">The report says {dateText(read.readDate)}.</span>}
         </div>
         <label className="btn btn-outline btn-sm"><Upload size={14} /> {files.length ? 'Add page' : 'Choose file'}

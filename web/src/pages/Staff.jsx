@@ -28,6 +28,7 @@ import StatutoryReturns from '../components/staff/StatutoryReturns';
 import TeamsPanel from '../components/staff/TeamsPanel';
 import OvertimePanel from '../components/staff/OvertimePanel';
 import PayrollMonth from '../components/staff/PayrollMonth';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load staff. Please try again.";
 const num = v => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
@@ -481,7 +482,7 @@ function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, 
         <div className="form-row">
           <label className="pe-field"><span>Phone</span><input className="form-input" inputMode="tel" value={f.phone} onChange={e => set({ phone: e.target.value })} /></label>
           {f.kind !== 'casual' && <label className="pe-field"><span>NSSF no.</span><input className="form-input" value={f.nssf_no} onChange={e => set({ nssf_no: e.target.value })} /></label>}
-          <label className="pe-field"><span>Started</span><input type="date" className="form-input" value={f.started_on} onChange={e => set({ started_on: e.target.value })} /></label>
+          <label className="pe-field"><span>Started</span><DateInput className="form-input" value={f.started_on} onChange={e => set({ started_on: e.target.value })} /></label>
         </div>
         {/* casuals carry no statutory items (154, 2026-12-08) — the choice is for employed staff only */}
         {f.kind === 'employed' && <label className="pe-field"><span>Statutory deductions (NSSF, PAYE; employer WCF, SDL)</span>
@@ -494,7 +495,7 @@ function StaffModal({ person, kind: newKind, organizationId, branchId, onClose, 
         {person && (
           <div className="form-row">
             <label className="text-sm flex items-center gap-8"><input type="checkbox" checked={f.status === 'left'} onChange={e => set({ status: e.target.checked ? 'left' : 'active' })} /> Has left</label>
-            {f.status === 'left' && <label className="pe-field"><span>Left on</span><input type="date" className="form-input" value={f.left_on} onChange={e => set({ left_on: e.target.value })} /></label>}
+            {f.status === 'left' && <label className="pe-field"><span>Left on</span><DateInput className="form-input" value={f.left_on} onChange={e => set({ left_on: e.target.value })} /></label>}
           </div>
         )}
       </div>
@@ -889,7 +890,7 @@ function SheetModal({ id, staff, money, today, canRecord: mayRecord, canApprove:
         )}
         {sheet.status === 'approved' && canApprove && (
           <div className="form-row">
-            <label className="pe-field"><span>Paid on</span><input type="date" className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
+            <label className="pe-field"><span>Paid on</span><DateInput className="form-input" max={today} value={pay.paid_on} onChange={e => setPay({ ...pay, paid_on: e.target.value })} /></label>
             <label className="pe-field"><span>Paid from</span>
               <select className="form-input" value={pay.account_id} onChange={e => setPay({ ...pay, account_id: e.target.value })}>
                 <option value="">Cash</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}

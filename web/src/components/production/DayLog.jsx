@@ -13,6 +13,7 @@ import Modal from '../Modal';
 import DaySummary from './DaySummary';
 import BatchNotes, { useProductionLists, teamLabel, peopleOf, labourNorm } from './BatchNotes';
 import { dateText, dateTimeText } from '../../lib/format';
+import DateInput from '../DateInput';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(v));
 const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
@@ -539,7 +540,7 @@ export default function DayLog({ refs, recipes, branchId, branchName, today, cur
           </label>
         )}
         <label className="pl-inline">Date
-          <input type="date" className="form-input" max={today} value={date} title={canBackdate ? '' : 'An earlier date goes to Approvals'} onChange={e => setDate(e.target.value)} />
+          <DateInput className="form-input" max={today} value={date} title={canBackdate ? '' : 'An earlier date goes to Approvals'} onChange={e => setDate(e.target.value)} />
         </label>
       </div>
 

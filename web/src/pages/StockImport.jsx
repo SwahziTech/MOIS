@@ -12,6 +12,7 @@ import PageShell from '../components/PageShell';
 import Modal from '../components/Modal';
 import ErrorState from '../components/ErrorState';
 import { dateText, dateTimeText, tableDate } from '../lib/format';
+import DateInput from '../components/DateInput';
 
 const LOAD_ERROR = "We couldn't load the catalogue. Please try again.";
 
@@ -494,7 +495,7 @@ export default function StockImport() {
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="imp-date">Stock as of</label>
-                <input id="imp-date" type="date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} />
+                <DateInput id="imp-date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value)} />
                 <span className="form-hint">For every line unless changed below.</span>
               </div>
             </div>
@@ -665,7 +666,7 @@ export default function StockImport() {
                                   );
                                 })}
                                 <td>
-                                  <input type="date" className="form-input" style={{ width: 150 }} max={today} aria-label="Row date"
+                                  <DateInput className="form-input" style={{ width: 150 }} max={today} aria-label="Row date"
                                     value={(rowDates.length === 1 && rowDates[0]) || date} disabled={allSkip}
                                     onChange={ev => setRow({ date: ev.target.value === date ? '' : ev.target.value })} />
                                 </td>
