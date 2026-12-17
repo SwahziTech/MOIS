@@ -160,7 +160,10 @@ export function bestMatch(name, list) {
     const b = words(x.name);
     // longer words weigh more: "paving" says more than a lone "6"
     const s = a.filter(w => b.some(v => v === w || (/^\d+$/.test(w) && v.replace(/(cm|mm)$/, '') === w) || (w.length >= 3 && (v.startsWith(w) || w.startsWith(v))))).reduce((t, w) => t + w.length, 0);
-    if (s > score) { best = x; score = s; }
+    // a product whose whole name is in the text wins ("Tiles slab white" → Slab, not 60 Stone Tiles — 2026-12-17)
+    const whole = b.length && b.every(v => a.some(w => w === v || (/^\d+$/.test(w) && v.replace(/(cm|mm)$/, '') === w)));
+    const t = s + (whole && s ? 10 + b.length : 0);
+    if (t > score) { best = x; score = t; }
   }
   return best;
 }
