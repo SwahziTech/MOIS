@@ -76,6 +76,11 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
     });
     if (!head) { setFileNote(`Couldn't find the table's headings in ${loaded.name} (Date, Customer, Item, Qty, Price…). Type the rows.`); return; }
     const c = head.col; const cell = (r, k) => (c[k] != null ? String(r[c[k]] ?? '').trim() : '');
+    // the account sharing the most words ("CRDB Derick" → Derick CRDB, not Stuma CRDB); "M-Pesa" = "Mpesa"
+    const squash = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const acctOf = t => { if (!t) return null; const tw = words(t); let best = null; let sc = 0;
+      for (const x of accounts) { const n = squash(x.name) === squash(t) ? 99 : words(x.name).filter(w => tw.includes(w)).length + (squash(t).includes(squash(x.name)) || squash(x.name).includes(squash(t)) ? 1 : 0); if (n > sc) { sc = n; best = x; } }
+      return best; };
     let lastDate = past ? '' : day;
     const out = []; let unknown = 0;
     for (const r of loaded.rows.slice(head.at + 1)) {
@@ -86,7 +91,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       const p = name ? bestMatch(name, carried) : null; if (name && !p) unknown++;
       const colourWord = words(`${cell(r, 'colour')} ${name}`);
       const colorId = (p?.colorIds || []).find(id => colourWord.includes(String(refs.colorById[id]?.name || '').toLowerCase())) ?? '';
-      const acct = cell(r, 'account'); const a = acct ? accounts.find(x => words(x.name).some(w => words(acct).includes(w))) : null;
+      const acct = cell(r, 'account'); const a = acctOf(acct);
       out.push({ ...blank(past ? lastDate : day), receipt: cell(r, 'receipt'), buyer: cell(r, 'buyer'), phone: cell(r, 'phone'),
         productId: p?.id ?? '', colorId, qty, price: cellNumber(cell(r, 'price')), paid: cellNumber(cell(r, 'paid') || cell(r, 'amount')),
         accountId: a?.id ?? '', efd: cell(r, 'efd') });
