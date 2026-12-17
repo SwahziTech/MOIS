@@ -221,23 +221,29 @@ export default function Recipes() {
                         )}
                       </td>
                     </tr>
-                  )).concat(following.map(x => (
-                    <tr key={x.key}>
-                      {!branchId && <td className="text-muted">—</td>}
-                      <td style={{ fontWeight: 500 }}>{catTools.label(x.categoryId)}</td>
-                      <td><span className="badge badge-neutral">Same as {catTools.label(x.sameAs)}</span></td>
-                      <td>—</td>
-                      <td className="text-muted" style={{ fontSize: 'var(--text-xs)' }}>{catTools.label(x.sameAs)}'s, by colour</td>
-                      <td title={x.products.map(p => p.canonical_name).join(', ')}>{x.products.length}</td>
-                      <td className="text-muted">—</td>
-                      <td><span className="badge badge-success">active</span></td>
-                      <td style={{ textAlign: 'right' }}>
-                        {canWrite && (
-                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ recipe: null, presetCategory: x.categoryId, presetSameAs: x.sameAs, presetLinked: x.products.map(p => p.id) })}>Change</button>
-                        )}
-                      </td>
-                    </tr>
-                  )))
+                  )).concat(following.flatMap(x => {
+                    // the other category's real recipes, one line per colour, ingredients and ratios shown (2026-12-17, the user)
+                    const src = recipes.filter(r => r.status === 'active' && r.category_id === x.sameAs && (!branchId || r.branch_id === branchId));
+                    const change = canWrite && (
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ recipe: null, presetCategory: x.categoryId, presetSameAs: x.sameAs, presetLinked: x.products.map(p => p.id) })}>Change</button>
+                    );
+                    return (src.length ? src : [null]).map(r => (
+                      <tr key={x.key + (r?.id ?? '')}>
+                        {!branchId && <td className="text-muted">{r ? branchNames[r.branch_id] ?? '—' : '—'}</td>}
+                        <td style={{ fontWeight: 500 }}>{catTools.label(x.categoryId)}</td>
+                        <td>
+                          {r && <span className="badge badge-accent">{variantName(r)}</span>}{' '}
+                          <span className="text-xs text-muted" title={`Uses ${catTools.label(x.sameAs)}'s recipe — changes there apply here too`}>same as {catTools.label(x.sameAs)}</span>
+                        </td>
+                        <td>{r ? `v${r.version_number}` : '—'}</td>
+                        <td style={{ fontSize: 'var(--text-xs)' }}>{r ? <IngredientBadges items={r.items} /> : <span className="text-muted">No active recipe there</span>}</td>
+                        <td title={x.products.map(p => p.canonical_name).join(', ')}>{x.products.length}</td>
+                        <td className="text-muted">{r ? tableDate(r.effective_date) : '—'}</td>
+                        <td><span className="badge badge-success">active</span></td>
+                        <td style={{ textAlign: 'right' }}>{change}</td>
+                      </tr>
+                    ));
+                  }))
                 )}
               </tbody>
             </table>
