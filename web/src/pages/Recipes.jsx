@@ -128,6 +128,20 @@ export default function Recipes() {
       : sortBy === 'effective' ? String(b.effective_date).localeCompare(String(a.effective_date))
       : 0);
 
+  // categories whose products use another category's recipe (162): one line each, after the recipes
+  const following = useMemo(() => {
+    const at = new Set(carried.filter(c => c.status === 'active' && (!branchId || c.branch_id === branchId)).map(c => c.product_id));
+    const g = {};
+    for (const p of products) {
+      if (!p.ratio_category_id || p.status !== 'active' || !at.has(p.id)) continue;
+      if (categoryId && p.category_id !== categoryId && catTools.byId[p.category_id]?.parent_category_id !== categoryId) continue;
+      const k = p.category_id + '|' + p.ratio_category_id;
+      (g[k] ??= { key: k, categoryId: p.category_id, sameAs: p.ratio_category_id, products: [] }).products.push(p);
+    }
+    const q = search.trim().toLowerCase();
+    return Object.values(g).filter(x => !q || catTools.label(x.categoryId).toLowerCase().includes(q) || catTools.label(x.sameAs).toLowerCase().includes(q));
+  }, [products, carried, branchId, categoryId, search, catTools]);
+
   return (
     <PageShell
       title="Recipes / BOM"
@@ -172,7 +186,7 @@ export default function Recipes() {
               <tbody>
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} cols={cols} />)
-                ) : view.length === 0 ? (
+                ) : view.length === 0 && following.length === 0 ? (
                   <tr>
                     <td colSpan={cols}>
                       <EmptyState
@@ -207,7 +221,23 @@ export default function Recipes() {
                         )}
                       </td>
                     </tr>
-                  ))
+                  )).concat(following.map(x => (
+                    <tr key={x.key}>
+                      {!branchId && <td className="text-muted">—</td>}
+                      <td style={{ fontWeight: 500 }}>{catTools.label(x.categoryId)}</td>
+                      <td><span className="badge badge-neutral">Same as {catTools.label(x.sameAs)}</span></td>
+                      <td>—</td>
+                      <td className="text-muted" style={{ fontSize: 'var(--text-xs)' }}>{catTools.label(x.sameAs)}'s, by colour</td>
+                      <td title={x.products.map(p => p.canonical_name).join(', ')}>{x.products.length}</td>
+                      <td className="text-muted">—</td>
+                      <td><span className="badge badge-success">active</span></td>
+                      <td style={{ textAlign: 'right' }}>
+                        {canWrite && (
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ recipe: null, presetCategory: x.categoryId, presetSameAs: x.sameAs, presetLinked: x.products.map(p => p.id) })}>Change</button>
+                        )}
+                      </td>
+                    </tr>
+                  )))
                 )}
               </tbody>
             </table>
@@ -223,6 +253,7 @@ export default function Recipes() {
       {editing && (
         <RecipeModal
           recipe={editing.recipe}
+          presetCategory={editing.presetCategory} presetSameAs={editing.presetSameAs} presetLinked={editing.presetLinked}
           versions={editing.recipe ? recipes.filter(r => recipeKey(r) === recipeKey(editing.recipe)) : []}
           allRecipes={recipes}
           categories={categories}
@@ -270,21 +301,21 @@ const sameItems = (rows, items) => {
   return norm(rows) === norm(toRows(items));
 };
 
-function RecipeModal({ recipe, versions, allRecipes, categories, materials, units, products, people, branchId, branchName, branchNames, carriedIds, onClose, onSaved }) {
+function RecipeModal({ recipe, presetCategory, presetSameAs, presetLinked, versions, allRecipes, categories, materials, units, products, people, branchId, branchName, branchNames, carriedIds, onClose, onSaved }) {
   const isNew = !recipe;
   const active = versions.find(v => v.status === 'active') ?? null;
   const readOnly = !isNew && !active;          // every version archived: recipe retired
-  const [categoryId, setCategoryId] = useState(recipe?.category_id ?? '');
+  const [categoryId, setCategoryId] = useState(recipe?.category_id ?? presetCategory ?? '');
   const [kind,       setKind]       = useState('color');   // new recipe: 'color' | 'variant'
   const [colorId,    setColorId]    = useState('');
   const [variant,    setVariant]    = useState('');
   const [rows,       setRows]       = useState(toRows((active ?? recipe)?.items));
-  const [linked,     setLinked]     = useState(new Set((active ?? recipe)?.links?.map(l => l.product_id) ?? []));
+  const [linked,     setLinked]     = useState(new Set((active ?? recipe)?.links?.map(l => l.product_id) ?? presetLinked ?? []));
   const [effective,  setEffective]  = useState(today());
   const [notes,      setNotes]      = useState('');
   // a new recipe may simply use another category's recipes (2026-12-17, the user: Vents = Trench covers' ratio):
   // no ingredients typed — the ticked products follow that category (products.ratio_category_id, 162)
-  const [sameAs,     setSameAs]     = useState('');
+  const [sameAs,     setSameAs]     = useState(presetSameAs ?? '');
   const [viewing,    setViewing]    = useState(null);  // archived version shown read-only
   const [confirmRetire, setConfirmRetire] = useState(false);
   const [busy,  setBusy]  = useState(false);
@@ -294,8 +325,8 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
   const materialById = useMemo(() => Object.fromEntries(materials.map(m => [m.id, m])), [materials]);
   const category = categories.find(c => c.id === categoryId);
   // Products this branch carries (031), plus any already linked
-  // its own category's products, and those whose ratio follows this category (162)
-  const categoryProducts = products.filter(p => (p.category_id === categoryId || p.ratio_category_id === categoryId)
+  // its own category's products only — products that use this recipe from another category stay in theirs (2026-12-17, the user)
+  const categoryProducts = products.filter(p => p.category_id === categoryId
     && ((p.status === 'active' && carriedIds.has(p.id)) || linked.has(p.id)));
   // Materials: shared ones and this branch's own (032)
   const usableMaterial = m => !m.branch_id || m.branch_id === branchId;
@@ -403,8 +434,14 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
       p_effective_date: effective || null,
       p_notes:          notes.trim() || null,
     });
+    if (err) { setBusy(false); setError(dbErrorMessage(err)); return; }
+    // a category given its own recipe: its linked products stop following another category's (162)
+    const following = isNew ? productIds.filter(id => products.find(p => p.id === id)?.ratio_category_id) : [];
+    if (following.length) {
+      const { error: e2 } = await supabase.from('products').update({ ratio_category_id: null }).in('id', following);
+      if (e2) { setBusy(false); setError(dbErrorMessage(e2)); return; }
+    }
     setBusy(false);
-    if (err) { setError(dbErrorMessage(err)); return; }
     onSaved();
   }
 
