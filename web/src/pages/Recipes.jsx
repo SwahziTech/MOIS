@@ -282,6 +282,9 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
   const [linked,     setLinked]     = useState(new Set((active ?? recipe)?.links?.map(l => l.product_id) ?? []));
   const [effective,  setEffective]  = useState(today());
   const [notes,      setNotes]      = useState('');
+  // a new recipe may simply use another category's recipes (2026-12-17, the user: Vents = Trench covers' ratio):
+  // no ingredients typed — the ticked products follow that category (products.ratio_category_id, 162)
+  const [sameAs,     setSameAs]     = useState('');
   const [viewing,    setViewing]    = useState(null);  // archived version shown read-only
   const [confirmRetire, setConfirmRetire] = useState(false);
   const [busy,  setBusy]  = useState(false);
@@ -328,9 +331,30 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
     setLinked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
 
+  // categories with an active recipe at this branch, other than this one
+  const sameAsChoices = categories.filter(c => c.id !== categoryId
+    && allRecipes.some(r => r.branch_id === branchId && r.status === 'active' && r.category_id === c.id));
+  async function saveSameAs() {
+    if (!categoryId) { setError('Choose the category.'); return; }
+    if (linked.size === 0) { setError('Tick the products that use this recipe.'); return; }
+    setBusy(true);
+    const ids = [...linked];
+    const { error: err } = await supabase.from('products').update({ ratio_category_id: sameAs }).in('id', ids);
+    if (err) { setBusy(false); setError(dbErrorMessage(err)); return; }
+    // this category's products left unticked stop following it
+    const off = categoryProducts.filter(p => !linked.has(p.id) && p.category_id === categoryId && p.ratio_category_id === sameAs).map(p => p.id);
+    if (off.length) {
+      const { error: e2 } = await supabase.from('products').update({ ratio_category_id: null }).in('id', off);
+      if (e2) { setBusy(false); setError(dbErrorMessage(e2)); return; }
+    }
+    setBusy(false);
+    onSaved();
+  }
+
   async function save(e) {
     e.preventDefault();
     setError('');
+    if (isNew && sameAs) { await saveSameAs(); return; }
     if (rows.length === 0) { setError('A recipe needs at least one ingredient.'); return; }
     const ids = rows.map(r => r.material_id);
     if (ids.some(id => !id)) { setError('Choose a material for every ingredient line.'); return; }
@@ -415,7 +439,7 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
       ) : <>
         <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
         <button type="submit" form="recipe-form" className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy}>
-          {isNew ? 'Add recipe' : willVersion ? `Save as v${Math.max(...versions.map(v => v.version_number)) + 1}` : 'Save'}
+          {isNew && sameAs ? 'Save' : isNew ? 'Add recipe' : willVersion ? `Save as v${Math.max(...versions.map(v => v.version_number)) + 1}` : 'Save'}
         </button>
       </>}>
       <form id="recipe-form" className="modal-form" onSubmit={save}>
@@ -431,7 +455,7 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
                 {categoryTools(categories).leaves.filter(c => c.status === 'active').map(c => <option key={c.id} value={c.id}>{categoryTools(categories).label(c)}</option>)}
               </select>
             </div>
-            <div className="form-group">
+            <div className="form-group" style={sameAs ? { visibility: 'hidden' } : undefined}>
               <label className="form-label" htmlFor="rec-kind">For</label>
               <div className="flex gap-8">
                 <select id="rec-kind" className="form-input" style={{ width: 'auto' }} value={kind} onChange={e => setKind(e.target.value)}>
@@ -469,7 +493,17 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
           <p className="text-sm text-muted">Retired. History below.</p>
         ) : (
           <>
-            <section>
+            {isNew && categoryId && sameAsChoices.length > 0 && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="rec-same">Ingredients</label>
+                <select id="rec-same" className="form-input" value={sameAs} onChange={e => setSameAs(e.target.value)}>
+                  <option value="">Its own ingredients</option>
+                  {sameAsChoices.map(c => <option key={c.id} value={c.id}>Same as {categoryTools(categories).label(c)}</option>)}
+                </select>
+                {sameAs && <span className="text-xs text-muted">The ticked products use {categoryTools(categories).label(categories.find(c => c.id === sameAs) ?? {})}'s recipe for each colour. No ingredients to add.</span>}
+              </div>
+            )}
+            {!(isNew && sameAs) && <section>
               <h3 className="modal-section-title">Ingredients (per batch)</h3>
               <div className="ingredient-list">
                 {rows.map((r, i) => (
@@ -502,9 +536,9 @@ function RecipeModal({ recipe, versions, allRecipes, categories, materials, unit
                 onClick={() => setRows(rs => [...rs, { material_id: '', quantity: '', unit_id: '', quantity_confirmed: true, notes: null }])}>
                 <Plus size={13} /> Add ingredient
               </button>
-            </section>
+            </section>}
 
-            {(isNew || willVersion) && (
+            {(isNew || willVersion) && !(isNew && sameAs) && (
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="rec-date">Effective from</label>

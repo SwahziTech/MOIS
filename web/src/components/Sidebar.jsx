@@ -220,7 +220,8 @@ export default function Sidebar() {
       if (y > lastY + 4) setPeek(false);
       lastY = y;
     };
-    const onMove = e => { if (e.clientY < 10) setPeek(true); else if (e.clientY > 170) setPeek(false); };
+    // a menu dropped from the bar keeps it out: the initials menu reaches far below 170 px (2026-12-17, the user: it vanished)
+    const onMove = e => { if (e.clientY < 10) setPeek(true); else if (e.clientY > 170 && !document.querySelector('.tm-bar .tm-drop')) setPeek(false); };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('mousemove', onMove, { passive: true });

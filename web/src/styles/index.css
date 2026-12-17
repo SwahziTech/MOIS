@@ -3486,3 +3486,5 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 @media (max-width: 640px) { .pp-month .pp-table .pp-amt { width: 6.5rem; } .pp-month .pp-table td { overflow-wrap: anywhere; } }
 /* the product window's price line (2026-12-16) */
 .pe-price { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* the initials menu hangs 6px below its button: a bridge so crossing the gap doesn't close it (2026-12-17) */
+.tm-user .tm-drop::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
