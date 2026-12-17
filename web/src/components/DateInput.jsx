@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Calendar } from 'lucide-react';
 
 /*
@@ -24,10 +24,11 @@ function valid(y, mo, d) {
 }
 
 export default function DateInput({ value, onChange, min, max, className = 'form-input', disabled, required, style, ...rest }) {
-  const [text, setText] = useState(show(value));
+  // while typing the box keeps what was typed; otherwise it shows the value
+  const [typed, setText] = useState('');
   const [typing, setTyping] = useState(false);
+  const text = typing ? typed : show(value);
   const picker = useRef(null);
-  useEffect(() => { if (!typing) setText(show(value)); }, [value, typing]);
   const emit = v => onChange?.({ target: { value: v }, currentTarget: { value: v } });
   const out = parse(text);
   const outside = out && ((min && out < min) || (max && out > max));
@@ -36,8 +37,8 @@ export default function DateInput({ value, onChange, min, max, className = 'form
       <input {...rest} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" disabled={disabled} required={required}
         className={`${className}${text && (out === null || outside) ? ' is-invalid' : ''}`} value={text}
         title={rest.title || (outside ? `From ${show(min) || '…'} to ${show(max) || '…'}` : undefined)}
-        onFocus={() => setTyping(true)}
-        onBlur={() => { setTyping(false); setText(show(value)); }}
+        onFocus={() => { setText(show(value)); setTyping(true); }}
+        onBlur={() => setTyping(false)}
         onChange={e => { const t = e.target.value; setText(t); const v = parse(t); if (v !== null) emit(v); }} />
       <button type="button" className="date-input-btn" tabIndex={-1} aria-label="Open calendar" disabled={disabled}
         onClick={() => { const p = picker.current; if (!p) return; try { p.showPicker(); } catch { p.focus(); p.click(); } }}>
