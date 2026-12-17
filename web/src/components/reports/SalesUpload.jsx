@@ -86,6 +86,15 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
     const acctOf = t => { if (!t) return null; const tw = words(t); let best = null; let sc = 0;
       for (const x of accounts) { const n = squash(x.name) === squash(t) ? 99 : words(x.name).filter(w => tw.includes(w)).length + (squash(t).includes(squash(x.name)) || squash(x.name).includes(squash(t)) ? 1 : 0); if (n > sc) { sc = n; best = x; } }
       return best; };
+    // a column per account ("CRDB DERICK", "M-PESA" holding the amount paid there): the row's first such column
+    // with a figure is its payment and account
+    const used = new Set(Object.values(c));
+    const acctCols = (loaded.rows[head.at] || []).map((h, i) => {
+      if (used.has(i) || !String(h ?? '').trim()) return null;
+      const hw = words(h); const sq = squash(h);
+      const x = accounts.find(a => squash(a.name) === sq || (words(a.name).length > 0 && words(a.name).every(w => hw.includes(w))) || (sq.length > 3 && squash(a.name) === sq.replace(/^(acc|account)/, '')));
+      return x ? { i, a: x } : null;
+    }).filter(Boolean);
     let lastDate = past ? '' : day;
     const out = []; let unknown = 0;
     for (const r of loaded.rows.slice(head.at + 1)) {
@@ -96,9 +105,10 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
       const p = name ? bestMatch(name, carried) : null; if (name && !p) unknown++;
       const colourWord = words(`${cell(r, 'colour')} ${name}`);
       const colorId = (p?.colorIds || []).find(id => colourWord.includes(String(refs.colorById[id]?.name || '').toLowerCase())) ?? '';
-      const acct = cell(r, 'account'); const a = acctOf(acct);
+      const inCol = acctCols.find(k => cellNumber(String(r[k.i] ?? '')));
+      const acct = cell(r, 'account'); const a = acctOf(acct) ?? inCol?.a;
       out.push({ ...blank(past ? lastDate : day), receipt: cell(r, 'receipt'), buyer: cell(r, 'buyer'), phone: cell(r, 'phone'),
-        productId: p?.id ?? '', colorId, qty, price: cellNumber(cell(r, 'price')), paid: cellNumber(cell(r, 'paid') || cell(r, 'amount')),
+        productId: p?.id ?? '', colorId, qty, price: cellNumber(cell(r, 'price')), paid: cellNumber(cell(r, 'paid') || cell(r, 'amount') || (inCol ? String(r[inCol.i]) : '')),
         accountId: a?.id ?? '', efd: cell(r, 'efd') });
     }
     if (!out.length) { setFileNote(`No sales rows found under the headings in ${loaded.name}.`); return; }

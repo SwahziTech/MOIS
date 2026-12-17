@@ -90,19 +90,21 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
     setFiles(fs => [...fs, ...picked.map(f => ({ file: f, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : '' }))]);
     readPicked(picked);
   }
-  // Excel, Word and typed PDFs are read into the form below (2026-12-17); photos wait for the AI reader
+  // every picked file is read into the form below (2026-12-17): Excel, Word, PDF, and photos/scans by the free
+  // in-browser reader — the rows are drafts to check
   async function readPicked(picked) {
     const readable = picked.filter(canRead);
-    if (!readable.length) { setReadNote(picked.some(f => f.type.startsWith('image/')) ? 'Photos are kept with the day; MOIS reads Excel, Word and typed PDFs — type the rows from a photo.' : ''); return; }
+    if (!readable.length) { setReadNote(''); return; }
     setReadNote('Reading…');
     try {
       const all = { rows: [], text: '' }; const names = [];
       for (const f of readable) {
-        const r = await readFileRows(f);
-        if (!r) { names.push(`${f.name} (scanned — no text to read)`); continue; }
+        const r = await readFileRows(f, step => setReadNote(`Reading ${f.name} — ${step}… (a photo takes up to a minute)`));
+        if (!r) { names.push(`${f.name} (nothing readable)`); continue; }
+        if (r.weak && !r.rows.length) { names.push(`${f.name} (not clear enough — handwriting or a blurred photo)`); continue; }
         all.rows.push(...r.rows); all.text += (all.text ? '\n' : '') + r.text; names.push(f.name);
       }
-      if (!all.rows.length && !all.text.trim()) { setReadNote(`Nothing to read in ${names.join(', ')}. A scanned PDF or photo needs typing.`); return; }
+      if (!all.rows.length && !all.text.trim()) { setReadNote(`Couldn't read ${names.join(', ')}. Type the rows from the picture.`); return; }
       if (kind === 'production') { setText(all.text); readIt(all.text); }
       else setLoaded({ seq: Date.now(), rows: all.rows, text: all.text, name: names.join(', ') });
       setReadNote(`Read from ${names.join(', ')} — check the rows below.`);
