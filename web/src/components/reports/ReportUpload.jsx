@@ -11,6 +11,7 @@ import { loadDayFacts, readReport, bestMatch, words } from '../../lib/dailyRepor
 import { useProductionLists } from '../production/BatchNotes';
 import NumberInput from '../NumberInput';
 import SalesUpload from './SalesUpload';
+import { canRead, readFileRows } from '../../lib/fileRead';
 import StockCountUpload from './StockCountUpload';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
@@ -39,6 +40,8 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
   const [date, setDate] = useState(today);
   const [salesStats, setSalesStats] = useState(null);   // the sales grid's summary, shown in the summary cards
   const [countStats, setCountStats] = useState(null);   // the count grid's summary (2026-11-20)
+  const [loaded, setLoaded] = useState(null);   // { seq, rows, text, name } read from an Excel / Word / typed PDF file
+  const [readNote, setReadNote] = useState('');
   const [files, setFiles] = useState([]);       // [{ file, preview }] — the pages, kept with the day
   const [text, setText] = useState('');
   const [read, setRead] = useState(null);       // { batches, meters, cementStore } once read
@@ -84,6 +87,27 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
     if (picked.some(f => f.size > 10 * 1024 * 1024)) { setError('A file is over 10 MB. Take the photo again at a smaller size.'); return; }
     setError('');
     setFiles(fs => [...fs, ...picked.map(f => ({ file: f, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : '' }))]);
+    readPicked(picked);
+  }
+  // Excel, Word and typed PDFs are read into the form below (2026-12-17); photos wait for the AI reader
+  async function readPicked(picked) {
+    const readable = picked.filter(canRead);
+    if (!readable.length) { setReadNote(picked.some(f => f.type.startsWith('image/')) ? 'Photos are kept with the day; MOIS reads Excel, Word and typed PDFs — type the rows from a photo.' : ''); return; }
+    setReadNote('Reading…');
+    try {
+      const all = { rows: [], text: '' }; const names = [];
+      for (const f of readable) {
+        const r = await readFileRows(f);
+        if (!r) { names.push(`${f.name} (scanned — no text to read)`); continue; }
+        all.rows.push(...r.rows); all.text += (all.text ? '\n' : '') + r.text; names.push(f.name);
+      }
+      if (!all.rows.length && !all.text.trim()) { setReadNote(`Nothing to read in ${names.join(', ')}. A scanned PDF or photo needs typing.`); return; }
+      if (kind === 'production') { setText(all.text); readIt(all.text); }
+      else setLoaded({ seq: Date.now(), rows: all.rows, text: all.text, name: names.join(', ') });
+      setReadNote(`Read from ${names.join(', ')} — check the rows below.`);
+    } catch (err) {
+      setReadNote(`Couldn't read the file: ${err?.message || err}`);
+    }
   }
   // the pages and the text, kept with the branch and day (103)
   async function keep(reportKind, reportText) {
@@ -109,9 +133,9 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
     const w = words(name);
     return (product?.colorIds || []).find(id => w.includes(String(refs.colorById[id]?.name || '').toLowerCase())) ?? '';
   };
-  function readIt() {
+  function readIt(src = text) {
     setTried(false); setError('');
-    const r = readReport(text);
+    const r = readReport(src);
     if (!r.products.length && !r.meters.length && r.cementStore == null) {
       setRead(null);
       setError("MOIS couldn't find production, cement or meters in that text. Check it follows the daily report format.");
@@ -192,7 +216,7 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
         navigate('/production?tab=log');
         return;
       }
-      setRead(null); setText(''); setFiles([]); setTried(false);
+      setRead(null); setText(''); setFiles([]); setTried(false); setLoaded(null); setReadNote('');
       await loadDay();
     } catch (e) {
       setError(dbErrorMessage(e, "We couldn't save the report. Please try again."));
@@ -229,7 +253,7 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
 
       <div className="filter-chips" style={{ margin: '12px 0 8px' }}>
         {KINDS.map(([k, label]) => (
-          <button key={k} type="button" className={`filter-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}
+          <button key={k} type="button" className={`filter-chip${kind === k ? ' is-on' : ''}`} onClick={() => { setKind(k); setLoaded(null); setReadNote(''); }}
           >{label}</button>
         ))}
       </div>
@@ -244,18 +268,19 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
         <div className="ru-file-info">
           <strong>{files.length ? `${files.length} page${files.length === 1 ? '' : 's'}` : 'No photo yet'}</strong>
           <span className="pl-help">{files.length ? 'Kept with the day when you save.' : kind === 'production' ? 'Photo or PDF of the report; paste its text below.' : kind === 'stock' ? 'Photos of the count sheet; type the rows below.' : 'Photos of the sales book; type the rows below.'}</span>
+          {readNote && <span className={`pl-help${/^Couldn|^Nothing/.test(readNote) ? ' text-warning' : ''}`}>{readNote}</span>}
           <label className="pe-field" style={{ maxWidth: 200, marginTop: 8 }}><span>{kind === 'past_sales' ? 'Day the pages were uploaded' : kind === 'stock' ? 'Day of the count' : 'Day of the report'}</span>
             <input type="date" className="form-input" max={today} value={date} onChange={e => setDate(e.target.value || today)} /></label>
           {kind === 'production' && read?.readDate && read.readDate !== date && <span className="pl-help text-warning">The report says {dateText(read.readDate)}.</span>}
         </div>
-        <label className="btn btn-outline btn-sm"><Upload size={14} /> {files.length ? 'Add page' : 'Choose photo or PDF'}
-          <input type="file" accept="image/*,application/pdf" multiple hidden onChange={pickFiles} /></label>
+        <label className="btn btn-outline btn-sm"><Upload size={14} /> {files.length ? 'Add page' : 'Choose file'}
+          <input type="file" accept="image/*,application/pdf,.xlsx,.csv,.docx" multiple hidden onChange={pickFiles} /></label>
       </div></div>
 
       {kind === 'stock' ? (
-        <StockCountUpload refs={refs} branchId={branchId} today={today} day={date} keep={keep} onStats={setCountStats} />
+        <StockCountUpload loaded={loaded} refs={refs} branchId={branchId} today={today} day={date} keep={keep} onStats={setCountStats} />
       ) : kind !== 'production' ? (
-        <SalesUpload key={kind} refs={refs} branchId={branchId} today={today} day={date} past={kind === 'past_sales'} keep={keep} onStats={setSalesStats} />
+        <SalesUpload key={kind} loaded={loaded} refs={refs} branchId={branchId} today={today} day={date} past={kind === 'past_sales'} keep={keep} onStats={setSalesStats} />
       ) : (
         <>
 
@@ -263,7 +288,7 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
             <label className="pe-field"><span>The report's text (as sent on WhatsApp)</span>
               <textarea className="form-input dr-paste ru-paste" rows={8} placeholder={'RIPOTI YA … TAREHE …\nUZALISHAJI WA …\nPcs … Cem …\n…'} value={text} onChange={e => setText(e.target.value)} /></label>
             <div className="flex items-center gap-8" style={{ marginTop: 8 }}>
-              <button type="button" className="btn btn-outline btn-sm" onClick={readIt} disabled={!text.trim()}>{read ? 'Read again' : 'Read the report'}</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => readIt()} disabled={!text.trim()}>{read ? 'Read again' : 'Read the report'}</button>
               {read && <span className="pl-help">Reading again replaces what you typed below.</span>}
             </div>
           </div></div>

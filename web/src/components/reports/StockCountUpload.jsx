@@ -7,6 +7,8 @@ import { dbErrorMessage } from '../../lib/masterData';
 import { MOVEMENT_TYPES, qtyText, stockKey, byMaterialOrder } from '../../lib/inventory';
 import { categoryTools, productOrder } from '../../lib/categories';
 import NumberInput from '../NumberInput';
+import { findColumns, cellNumber } from '../../lib/fileRead';
+import { bestMatch, words } from '../../lib/dailyReport';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 let seq = 0;
@@ -26,7 +28,7 @@ const rank = w => (w.type === 'finished_goods' ? (w.receives_production !== fals
  */
 export const COUNT_QUEUE_KEY = orgId => `mois.upload.count.${orgId}`;
 
-export default function StockCountUpload({ refs, branchId, day, today, keep, onStats }) {
+export default function StockCountUpload({ refs, branchId, day, today, keep, onStats, loaded }) {
   const { organization, canAt } = useAuth();
   const navigate = useNavigate();
   const perm = MOVEMENT_TYPES.count.perm;
@@ -68,6 +70,34 @@ export default function StockCountUpload({ refs, branchId, day, today, keep, onS
   };
 
   const set = (k, patch) => { setError(''); setRows(rs => rs.map(r => (r.k === k ? { ...r, ...patch } : r))); };
+
+  // a count sheet read on the page (Excel, Word, typed PDF — 2026-12-17): store, item, colour and what was found
+  const [fileNote, setFileNote] = useState('');
+  useEffect(() => {
+    if (!loaded?.rows?.length) return;
+    const head = findColumns(loaded.rows, {
+      store: ['store', 'ghala', 'location', 'place', 'warehouse', 'stoo'], item: ['item', 'product', 'material', 'bidhaa', 'description', 'aina', 'name'],
+      colour: ['colour', 'color', 'rangi'], qty: ['counted', 'count', 'qty', 'quantity', 'idadi', 'stock', 'balance', 'found'],
+    });
+    if (!head) { setFileNote(`Couldn't find the headings in ${loaded.name} (Store, Item, Qty…). Type the rows.`); return; }
+    const c = head.col; const cell = (r, k) => (c[k] != null ? String(r[c[k]] ?? '').trim() : '');
+    const out = []; let unknown = 0;
+    for (const r of loaded.rows.slice(head.at + 1)) {
+      const name = cell(r, 'item'); const qty = cellNumber(cell(r, 'qty'));
+      if (!name || /^(total|jumla)\b/i.test(name)) continue;
+      const sn = cell(r, 'store');
+      let w = sn ? stores.find(x => words(x.name).some(v => words(sn).includes(v))) : null;
+      const it = bestMatch(name, w ? (holdsProducts(w) ? products : materials) : [...products, ...materials]);
+      if (!it) { unknown++; out.push({ ...newRow(w?.id ?? stores[0]?.id ?? ''), counted: qty }); continue; }
+      if (!w) w = stores.find(x => holdsProducts(x) === (it.kind === 'product')) ?? stores[0];
+      const cw = words(`${cell(r, 'colour')} ${name}`);
+      const colorId = (it.colorIds || []).find(id => cw.includes(String(refs.colorById[id]?.name || '').toLowerCase())) ?? '';
+      out.push({ ...newRow(w?.id ?? ''), key: it.key, colorId, unitId: it.mainUnitId ?? it.stockUnitId ?? '', counted: qty });
+    }
+    if (!out.length) { setFileNote(`No count rows found under the headings in ${loaded.name}.`); return; }
+    setRows(out);
+    setFileNote(`${out.length} row${out.length === 1 ? '' : 's'} filled from ${loaded.name}${unknown ? ` — ${unknown} item${unknown === 1 ? '' : 's'} not matched` : ''}. Check stores, units and figures before saving.`);
+  }, [loaded?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   const missingOf = r => ({
     store: !r.warehouseId,
     item: !r.key,
@@ -112,6 +142,7 @@ export default function StockCountUpload({ refs, branchId, day, today, keep, onS
 
   return (
     <>
+      {fileNote && <div className={`alert ${/^Couldn|^No count/.test(fileNote) ? 'alert-warning' : 'alert-info'}`} role="note">{fileNote}</div>}
       <div className="card"><div className="card-body">
         <h3 className="ru-h">What was counted</h3>
         <div className="table-container"><table className="ru-table">

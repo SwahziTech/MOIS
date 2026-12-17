@@ -6,6 +6,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { dbErrorMessage } from '../../lib/masterData';
 import { formatAmount, tableDate } from '../../lib/format';
 import NumberInput from '../NumberInput';
+import { findColumns, cellDate, cellNumber } from '../../lib/fileRead';
+import { bestMatch, words } from '../../lib/dailyReport';
 
 const num = v => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(/,/g, '')));
 const r2 = n => Math.round(n * 100) / 100;
@@ -21,7 +23,7 @@ const blank = date => ({ key: `r${++seq}`, date, receipt: '', buyer: '', phone: 
  * opens in Sales › Record sale, filled in, and is saved the normal way.
  * Reading the pages by AI comes later and fills the same grid.
  */
-export default function SalesUpload({ refs, branchId, today, day, past, keep, onStats }) {
+export default function SalesUpload({ refs, branchId, today, day, past, keep, onStats, loaded }) {
   const { organization } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState(() => Array.from({ length: 5 }, () => blank(past ? '' : day)));
@@ -60,6 +62,39 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
   const used = r => !!(r.productId || num(r.qty) || r.buyer.trim() || num(r.paid) || r.receipt.trim());
   const customerOf = name => customers.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
   const set = (key, patch) => setRows(rs => rs.map(r => (r.key === key ? { ...r, ...patch } : r)));
+
+  // a file read on the page (Excel, Word, typed PDF — 2026-12-17): its table fills the grid, headings matched
+  const [fileNote, setFileNote] = useState('');
+  useEffect(() => {
+    if (!loaded?.rows?.length) return;
+    const head = findColumns(loaded.rows, {
+      date: ['date', 'tarehe', 'day'], receipt: ['receipt', 'risiti', 'rec', 'invoice', 'ankara'], efd: ['efd'],
+      buyer: ['customer', 'mteja', 'client', 'name', 'jina', 'buyer'], phone: ['phone', 'simu', 'tel', 'mobile'],
+      product: ['item', 'product', 'bidhaa', 'description', 'aina', 'particulars'], colour: ['colour', 'color', 'rangi'],
+      qty: ['qty', 'quantity', 'idadi', 'pcs', 'sqm', 'pieces'], price: ['price', 'bei', 'rate', 'unit price'],
+      paid: ['paid', 'malipo', 'amount paid', 'kiasi'], amount: ['amount', 'total', 'jumla', 'value'], account: ['account', 'akaunti', 'bank', 'paid to', 'njia'],
+    });
+    if (!head) { setFileNote(`Couldn't find the table's headings in ${loaded.name} (Date, Customer, Item, Qty, Price…). Type the rows.`); return; }
+    const c = head.col; const cell = (r, k) => (c[k] != null ? String(r[c[k]] ?? '').trim() : '');
+    let lastDate = past ? '' : day;
+    const out = []; let unknown = 0;
+    for (const r of loaded.rows.slice(head.at + 1)) {
+      const name = cell(r, 'product'); const qty = cellNumber(cell(r, 'qty'));
+      if (/^(total|jumla|grand total|sub ?total)\b/i.test(name || cell(r, 'buyer') || String(r[0] ?? ''))) continue;
+      if (!name && !qty) continue;
+      const d = cellDate(cell(r, 'date')); if (d) lastDate = d;   // a date written once covers the rows below it
+      const p = name ? bestMatch(name, carried) : null; if (name && !p) unknown++;
+      const colourWord = words(`${cell(r, 'colour')} ${name}`);
+      const colorId = (p?.colorIds || []).find(id => colourWord.includes(String(refs.colorById[id]?.name || '').toLowerCase())) ?? '';
+      const acct = cell(r, 'account'); const a = acct ? accounts.find(x => words(x.name).some(w => words(acct).includes(w))) : null;
+      out.push({ ...blank(past ? lastDate : day), receipt: cell(r, 'receipt'), buyer: cell(r, 'buyer'), phone: cell(r, 'phone'),
+        productId: p?.id ?? '', colorId, qty, price: cellNumber(cell(r, 'price')), paid: cellNumber(cell(r, 'paid') || cell(r, 'amount')),
+        accountId: a?.id ?? '', efd: cell(r, 'efd') });
+    }
+    if (!out.length) { setFileNote(`No sales rows found under the headings in ${loaded.name}.`); return; }
+    setRows([...out, ...Array.from({ length: 2 }, () => blank(past ? lastDate : day))]);
+    setFileNote(`${out.length} row${out.length === 1 ? '' : 's'} filled from ${loaded.name}${unknown ? ` — ${unknown} item${unknown === 1 ? '' : 's'} not matched, choose them in the red boxes` : ''}. Check every row before saving.`);
+  }, [loaded?.seq, accounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // rows → sales: same date and receipt number = one sale; the first row carries the buyer, account and EFD
   const sales = useMemo(() => {
@@ -132,6 +167,7 @@ export default function SalesUpload({ refs, branchId, today, day, past, keep, on
 
   return (
     <>
+      {fileNote && <div className={`alert ${/^Couldn|^No sales/.test(fileNote) ? 'alert-warning' : 'alert-info'}`} role="note">{fileNote}</div>}
       <div className="card"><div className="table-container">
         <table className="ru-grid">
           <thead><tr>
