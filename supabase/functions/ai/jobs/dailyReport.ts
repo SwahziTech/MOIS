@@ -39,7 +39,7 @@ async function dayFacts(db: SupabaseClient, branchId: string, day: string, coder
   };
 }
 
-const SYSTEM = `You write the daily report for a concrete products factory branch in Tanzania, from the figures MOIS recorded.
+const SYSTEM = `You write the daily report for a business branch in Tanzania, from the figures MOIS recorded.
 Style: like the branch's WhatsApp report — short lines, Swahili headings with English product names, e.g.
 "RIPOTI YA <BRANCH> TAREHE dd/mm/yyyy", "UZALISHAJI" (production: product — pieces, cement bags, leftovers/mabaki),
 "MAUZO" (sales: item — quantity — amount, then total and how it was paid), "MATUMIZI" (expenses), "STOO" (stock notes).

@@ -3,6 +3,7 @@
 // POST { job: 'read_page',    kind, images: [dataUrl...] }      needs ai.use     (BM, Secretary, Directors, Tech admin)
 // POST { job: 'ask',          question, history? }               needs ai.use; ai.analysis adds plans/projections
 // POST { job: 'daily_report', branch_id, day, sent? }           needs ai.use (figures read as the caller)
+// POST { job: 'catalogue',    url }                           needs ai.teach (saved only for a company-wide teacher)
 // POST { job: 'status' }                                         is the AI set up? (no AI call)
 //
 // Every call is logged in ai_usage (who, job, tokens, cost) — read by directors / tech admin.
@@ -12,6 +13,7 @@ import { MODEL, ProviderError, isReady, type Usage } from './provider.ts';
 import { readPage } from './jobs/readPage.ts';
 import { ask } from './jobs/ask.ts';
 import { dailyReport } from './jobs/dailyReport.ts';
+import { readCatalogue } from './jobs/catalogue.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -60,8 +62,11 @@ async function getCaller(req: Request) {
     // deno-lint-ignore no-explicit-any
     for (const rp of role.role_permissions ?? []) if ((rp as any).permission?.code) perms.add((rp as any).permission.code);
   }
-  const { data: branches } = await db.from('branches').select('id, name').order('name');
-  return { userId: user.id, orgId, db, perms, role: roles.map(r => ROLE_WORDS[r] ?? r).join(' / ') || 'user', branches: branches ?? [] };
+  const [{ data: branches }, { data: org }] = await Promise.all([
+    db.from('branches').select('id, name').order('name'),
+    admin.from('organizations').select('name').eq('id', orgId).maybeSingle(),
+  ]);
+  return { userId: user.id, orgId, orgName: org?.name ?? '', db, perms, role: roles.map(r => ROLE_WORDS[r] ?? r).join(' / ') || 'user', branches: branches ?? [] };
 }
 
 async function log(c: { userId: string; orgId: string }, job: string, usage: Usage | null, ok: boolean, note = '') {
@@ -96,7 +101,7 @@ Deno.serve(async req => {
     }
     if (job === 'ask') {
       const r = await ask({ question: body.question, history: body.history }, {
-        db: caller.db, role: caller.role, analysis: caller.perms.has('ai.analysis'), branches: caller.branches, today,
+        db: caller.db, role: caller.role, analysis: caller.perms.has('ai.analysis'), branches: caller.branches, today, orgName: caller.orgName,
       });
       await log(caller, job, r.usage, true, `${r.toolCalls} look-ups: ${r.used.join(', ')}`);
       return json(200, { answer: r.answer });
@@ -106,6 +111,12 @@ Deno.serve(async req => {
       if (!b) throw new HttpError(403, 'Not your branch.');
       const { result, usage } = await dailyReport({ branchId: b.id, branch: b.name, day: String(body.day ?? today), sent: body.sent }, caller.db);
       await log(caller, job, usage, true);
+      return json(200, result);
+    }
+    if (job === 'catalogue') {
+      if (!caller.perms.has('ai.teach')) throw new HttpError(403, 'Only directors can set the catalogue.');
+      const { result, usage } = await readCatalogue({ url: body.url }, caller.db);
+      await log(caller, job, usage, true, `${result.catalogue.length} chars`);
       return json(200, result);
     }
     throw new HttpError(400, 'Unknown job.');

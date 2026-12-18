@@ -10,11 +10,11 @@ const KINDS: Record<string, string> = {
   production: 'a production report (often a WhatsApp-style daily report: products made, pieces, cement bags, leftovers, team)',
 };
 
-const SYSTEM = `You copy business sheets from photos for MOIS, a factory management app in Tanzania.
+const SYSTEM = `You copy business sheets from photos for MOIS, a business management app used in Tanzania.
 Sheets are often handwritten, photographed sideways or at an angle, in English and Swahili.
 Rules:
 - Copy exactly what is written. Never invent, guess or correct figures. If a cell can't be read, leave it "" and add the row number to "unclear_rows".
-- "headings": the sheet's column headings as written (e.g. DATE, ITEM, QTY, CRDB STUMA, M-PESA). Use them as printed, in order.
+- "headings": the sheet's column headings as written (e.g. DATE, ITEM, QTY, CRDB, M-PESA). Use them as printed, in order.
 - "rows": one array per written row, cells in the same order as the headings. Skip empty ruled rows.
 - Ditto marks (", —, -11-, -u-, 〃, "do") mean "same as the row above": write the value from the row above instead.
 - Numbers: digits only, no thousands separators or currency (1,260,000 → 1260000). Keep a decimal point only if written.

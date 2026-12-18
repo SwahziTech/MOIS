@@ -6,6 +6,7 @@
  *   aiStatus()                       → { ready, photos, teach, allowed, analysis }   (cached for the session)
  *   aiReadFile(file, kind, onStep)   → { rows, text, notes } | null   (photos + scanned PDFs; null = not for the AI)
  *   aiAsk(question, history)         → answer text
+ *   aiReadCatalogue(url)             → { catalogue, read_at }   (reads the company catalogue link once, saves the summary)
  *   aiDailyReport({branch_id, day, sent})   → { report, differences }   (figures read on the server as you)
  */
 import { supabase } from '../lib/supabase';
@@ -85,6 +86,10 @@ export async function aiReadFile(file, kind, onStep) {
 export async function aiAsk(question, history = []) {
   const r = await call({ job: 'ask', question, history });
   return r.answer;
+}
+
+export async function aiReadCatalogue(url) {
+  return call({ job: 'catalogue', url });
 }
 
 export async function aiDailyReport({ branch_id, day, sent }) {

@@ -45,6 +45,9 @@ body:has(.viewas-bar) .ai-fab { bottom: 64px; }
 .ai-foot { padding: 6px 16px 10px; color: var(--text-muted); font-size: var(--text-xs); }
 
 /* Teach tab */
+.ai-profile { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.ai-profile > .btn { align-self: flex-start; }
+.ai-profile input { flex: 1; min-width: 0; }
 .ai-teach-intro { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .ai-teach-form { display: flex; flex-direction: column; gap: 8px; }
 .ai-teach-form textarea { resize: vertical; }

@@ -6,6 +6,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { askWithTools, type Tool, type Usage } from '../provider.ts';
 import { Coder, CODED, CODE_NOTE } from '../coding.ts';
 import { teachNotes } from '../notes.ts';
+import { loadProfile, profileBlock } from '../profile.ts';
 
 // tables (and columns) the AI may read — no staff pay, no supplier bank details
 const TABLES: Record<string, string[]> = {
@@ -33,7 +34,7 @@ const TABLES: Record<string, string[]> = {
   purchase_lines: ['id', 'purchase_id', 'item_id', 'unit_price', 'line_amount'],
   suppliers: ['id', 'name', 'status'],
   cash_movements: ['branch_id', 'account_id', 'day', 'direction', 'amount', 'kind'],
-  // products & know-how (2026-12-18, the user: "it has to know all about our business, material market data, our products, concrete")
+  // products & know-how (2026-12-18, the user: "it has to know all about our business, material market data, our products")
   purchase_items: ['id', 'purchase_id', 'material_id', 'unit_id', 'quantity', 'unit_price', 'line_amount'],
   purchase_orders: ['id', 'branch_id', 'po_no', 'supplier_id', 'order_date', 'expected_on', 'status'],
   material_categories: ['id', 'name', 'used_in_recipes'],
@@ -150,7 +151,7 @@ function bucket(v: unknown, how: string) {
 }
 
 export async function ask(p: { question: string; history?: { q: string; a: string }[] }, ctx: {
-  db: SupabaseClient; role: string; analysis: boolean; branches: { id: string; name: string }[]; today: string;
+  db: SupabaseClient; role: string; analysis: boolean; branches: { id: string; name: string }[]; today: string; orgName: string;
 }): Promise<{ answer: string; usage: Usage; toolCalls: number; used: string[] }> {
   const question = String(p.question ?? '').trim().slice(0, 2000);
   if (!question) throw new Error('Type a question.');
@@ -267,9 +268,10 @@ export async function ask(p: { question: string; history?: { q: string; a: strin
   };
 
   const schema = Object.entries(TABLES).map(([t, c]) => `${t}(${c.join(', ')})`).join('\n');
-  const notes = await teachNotes(ctx.db, coder, ctx.branches);
-  const system = `You are Ask MOIS, the assistant inside MOIS, a management app for a concrete products factory in Tanzania
-(blocks "Tofali", paving, curbstones, slabs, nguzo poles...). Today is ${ctx.today}. The person asking is a ${ctx.role}
+  // generic for every company; what the business is comes from its own profile (167) and notes (166)
+  const [notes, profile] = await Promise.all([teachNotes(ctx.db, coder, ctx.branches), loadProfile(ctx.db, ctx.orgName)]);
+  const system = `You are Ask MOIS, the assistant inside MOIS, a business management app used by companies in Tanzania.
+Today is ${ctx.today}. The person asking is a ${ctx.role}
 who can see these branches: ${ctx.branches.map(b => `${b.name} (${b.id})`).join(', ') || 'none'}.
 Answer from the data only, using the tools. They only return what this person is allowed to see; never claim more.
 Use summarize for every total, count or average. Look up names (products, customers, branches, accounts; colour names are in color_palette) instead of showing ids. Always write
@@ -285,16 +287,16 @@ WHAT YOU KNOW AND ANSWER:
    wastani_per_bag = pieces a bag of cement makes), price lists (product_branch_pricing), costs${ctx.analysis ? ' (product_costs)' : ''}, machines, consumables per bag.
 3. Material market data from its own purchases: what it paid per material over time and from which supplier
    (use the material_prices tool). Use this for price trends, cheapest supplier, and price change since a date.
-4. Concrete and building materials know-how: cement types and grades (e.g. 32.5 / 42.5), aggregates, sand, dust, water-cement
-   ratio, mix design, compaction, vibro and press machines, curing and strength gain, block / paving / curbstone / slab / pole
-   making, common faults (cracks, weak edges, colour fade) and their causes, TBS standards, the building materials trade in Tanzania.
-   For this part you may use your own knowledge: say "General knowledge:" before it, and never present it as their records.
+4. Its product catalogue (below, if the company gave one): products, sizes, uses, colours, list prices, where each is sold.
+5. Know-how of this company's trade (as described in ABOUT THE BUSINESS below): how its products are made, materials,
+   quality, faults and their causes, standards, its market in Tanzania. For this part you may use your own knowledge: say
+   "General knowledge:" before it, and never present it as their records.
 Market prices outside their own purchases are not in MOIS; give only typical ranges as general knowledge, say they may be out of
 date, and point to their own purchase prices first.
 Anything else (news, sport, other companies, people, unrelated topics): reply that you only help with this business, its products
-and concrete.
+and its trade.
 ${CODE_NOTE}
-${notes}Readable tables and columns:
+${profileBlock(profile, coder)}${notes}Readable tables and columns:
 ${schema}`;
 
   const prior = (p.history ?? []).slice(-4).map(h => `Earlier question: ${coder.text(h.q)}\nYour answer: ${coder.text(h.a)}`).join('\n\n');
