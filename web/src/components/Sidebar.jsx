@@ -18,7 +18,6 @@ import { primaryRole, resolveMenu } from '../lib/menu';
 import { ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop, Eye, Undo2 } from 'lucide-react';
 import { ViewAsModal } from './ViewAs';
 import { PHONE_MQ } from '../lib/device';
-import AskButton from '../ai/AskButton';
 
 /*
  * The sidebar, 2026-10-30: 9 sections of up to 3 pages (the agreed layout).
@@ -280,7 +279,6 @@ export default function Sidebar() {
       <div className="tm-brand">
         <span className="sidebar-logo-mark" aria-hidden="true"><LayoutGrid size={15} strokeWidth={2.2} /></span>
         <span className="tm-org truncate" title={organization?.legal_name || organization?.name}>{organization?.name || 'Organization'}</span>
-        <AskButton />
         {branches.length > 0 && (
           <select className="form-input tm-branch" aria-label="Branch" value={branchId} disabled={!allowAll && branches.length === 1} onChange={e => setBranchId(e.target.value)}>
             {allowAll && <option value="">All branches</option>}
@@ -349,7 +347,6 @@ export default function Sidebar() {
           {pending > 0 && <b className="sidebar-badge">{pending > 99 ? '99+' : pending}</b>}
         </button>
         <span className="m-topbar-name truncate">{organization?.name || 'MOIS'}</span>
-        <AskButton phone />
         <AlertsBell />
       </header>
     )}

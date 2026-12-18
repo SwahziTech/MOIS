@@ -1,12 +1,12 @@
 /* Ask MOIS (2026-12-18) — all AI styles live here, beside the AI code. Computer and phone kept apart. */
 
-/* button beside the company name */
-.ai-btn { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 28px; padding: 0 9px; border: 1px solid var(--border);
-  border-radius: 999px; background: transparent; color: var(--color-primary, var(--text-primary)); font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
-.ai-btn:hover { background: var(--color-light-grey); }
-.ai-btn-phone { width: 34px; height: 34px; padding: 0; justify-content: center; border: 0; margin-right: auto; }
-/* phone header: the icon sits right after the company name (top left); the bell stays on the right */
-.m-topbar-name:has(+ .ai-btn-phone) { flex: 0 1 auto; }
+/* floating button, bottom right of every page (computer: round pill "Ask"; phone: round icon) */
+.ai-fab { position: fixed; right: 20px; bottom: 20px; z-index: 450; display: inline-flex; align-items: center; gap: 6px;
+  height: 48px; padding: 0 18px 0 15px; border: 0; border-radius: 999px; background: var(--color-primary, #2563eb); color: #fff;
+  font-size: var(--text-sm); font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .22); transition: transform .12s, box-shadow .12s; }
+.ai-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, .26); }
+/* above the yellow "View as" bar when it shows */
+body:has(.viewas-bar) .ai-fab { bottom: 64px; }
 
 /* panel: computer = drawer on the right */
 .ai-backdrop { position: fixed; inset: 0; z-index: 900; border: 0; background: rgba(0, 0, 0, .25); cursor: default; }
@@ -41,6 +41,9 @@
 
 /* phone: the panel fills the screen */
 @media (max-width: 767px) {
+  .ai-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 52px; height: 52px; padding: 0; justify-content: center; }
+  .ai-fab span { display: none; }
+  body:has(.viewas-bar) .ai-fab { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .ai-panel { width: 100vw; border-left: 0; box-shadow: none; }
   .ai-backdrop { display: none; }
   .ai-input { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }

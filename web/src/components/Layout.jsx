@@ -8,6 +8,7 @@ import { ViewAsBar } from './ViewAs';
 import { BranchProvider, useBranch } from '../hooks/useBranch';
 import { Suspense } from 'react';
 import PageLoader from './PageLoader';
+import AskButton from '../ai/AskButton';
 
 // Full-screen spinner shown during auth session resolution
 // says what it is doing, and when the line is slow (2026-11-27)
@@ -77,6 +78,8 @@ export function ProtectedLayout() {
         </Suspense>
       </div>
       <ViewAsBar />
+      {/* Ask MOIS: floating bottom right on every page, computer and phone (2026-12-18) */}
+      <AskButton />
     </BranchProvider>
   );
 }
