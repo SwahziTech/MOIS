@@ -2,7 +2,7 @@
 //
 // POST { job: 'read_page',    kind, images: [dataUrl...] }      needs ai.use     (BM, Secretary, Directors, Tech admin)
 // POST { job: 'ask',          question, history? }               needs ai.use; ai.analysis adds plans/projections
-// POST { job: 'daily_report', branch, day, facts, sent? }        needs ai.use
+// POST { job: 'daily_report', branch_id, day, sent? }           needs ai.use (figures read as the caller)
 // POST { job: 'status' }                                         is the AI set up? (no AI call)
 //
 // Every call is logged in ai_usage (who, job, tokens, cost) — read by directors / tech admin.
@@ -98,7 +98,9 @@ Deno.serve(async req => {
       return json(200, { answer: r.answer });
     }
     if (job === 'daily_report') {
-      const { result, usage } = await dailyReport({ branch: String(body.branch ?? ''), day: String(body.day ?? today), facts: body.facts, sent: body.sent });
+      const b = caller.branches.find(x => x.id === body.branch_id);
+      if (!b) throw new HttpError(403, 'Not your branch.');
+      const { result, usage } = await dailyReport({ branchId: b.id, branch: b.name, day: String(body.day ?? today), sent: body.sent }, caller.db);
       await log(caller, job, usage, true);
       return json(200, result);
     }

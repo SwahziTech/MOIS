@@ -6,7 +6,7 @@
  *   aiStatus()                       → { ready, allowed, analysis }   (cached for the session)
  *   aiReadFile(file, kind, onStep)   → { rows, text, notes } | null   (photos + scanned PDFs; null = not for the AI)
  *   aiAsk(question, history)         → answer text
- *   aiDailyReport({branch, day, facts, sent}) → { report, differences }
+ *   aiDailyReport({branch_id, day, sent})   → { report, differences }   (figures read on the server as you)
  */
 import { supabase } from '../lib/supabase';
 
@@ -87,6 +87,6 @@ export async function aiAsk(question, history = []) {
   return r.answer;
 }
 
-export async function aiDailyReport({ branch, day, facts, sent }) {
-  return call({ job: 'daily_report', branch, day, facts, sent });
+export async function aiDailyReport({ branch_id, day, sent }) {
+  return call({ job: 'daily_report', branch_id, day, sent });
 }
