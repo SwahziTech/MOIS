@@ -1,17 +1,23 @@
-// The ONLY file that knows which AI company MOIS uses (2026-12-18, the user chose xAI Grok 4.3).
+// The ONLY file that knows which AI company MOIS uses.
+// 2026-12-18: xAI Grok 4.3 first; the same day the user switched to OpenAI gpt-6-luna (card declined at xAI; cheapest).
 // Changing provider later = rewrite this file; jobs and the app don't change.
 //
-// xAI Responses API: POST https://api.grok.com/v1/responses, Authorization: Bearer XAI_API_KEY.
+// OpenAI Responses API: POST https://api.openai.com/v1/responses, Authorization: Bearer OPENAI_API_KEY.
+// gpt-6-luna: text + image input, function calling, structured outputs, reasoning.effort none..max (default medium).
 // Structured output: text.format = { type: 'json_schema', name, schema, strict }.
 // Function calling: tools [{ type: 'function', name, description, parameters }]; calls come back as
 // output items { type: 'function_call', call_id, name, arguments }; answers go back as
 // { type: 'function_call_output', call_id, output } with previous_response_id.
 
-const API = 'https://api.grok.com/v1/responses';
-export const MODEL = 'grok-4.3';
-// USD per 1M tokens, prompts under 200k (docs.grok.com, 2026-12-18) — for the usage log only
-const PRICE_IN = 1.25;
-const PRICE_OUT = 2.5;
+const API = 'https://api.openai.com/v1/responses';
+const KEY_NAME = 'OPENAI_API_KEY';
+export const MODEL = 'gpt-6-luna';
+// USD per 1M tokens (developers.openai.com pricing, 2026-12-18) — for the usage log only
+const PRICE_IN = 0.10;
+const PRICE_OUT = 0.50;
+
+/** Is the AI set up on the server (key saved)? */
+export const isReady = () => !!Deno.env.get(KEY_NAME);
 
 export type Part =
   | { type: 'text'; text: string }
@@ -26,7 +32,7 @@ export class ProviderError extends Error {
 }
 
 function key() {
-  const k = Deno.env.get('XAI_API_KEY');
+  const k = Deno.env.get(KEY_NAME);
   if (!k) throw new ProviderError(503, 'The AI is not set up yet (no key on the server).');
   return k;
 }

@@ -1,5 +1,5 @@
 /*
- * MOIS AI — the app's ONE entry to the AI (2026-12-18, xAI Grok 4.3 behind the `ai` server function).
+ * MOIS AI — the app's ONE entry to the AI (2026-12-18, OpenAI gpt-6-luna behind the `ai` server function).
  * Pages import only from 'src/ai'. The AI company, key and prompts live in supabase/functions/ai, so
  * refactoring pages never touches the AI, and changing the AI never touches pages.
  *

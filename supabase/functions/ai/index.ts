@@ -8,7 +8,7 @@
 // Every call is logged in ai_usage (who, job, tokens, cost) — read by directors / tech admin.
 // Folder layout: provider.ts = the only file that knows the AI company; jobs/* = one file a job.
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
-import { MODEL, ProviderError, type Usage } from './provider.ts';
+import { MODEL, ProviderError, isReady, type Usage } from './provider.ts';
 import { readPage } from './jobs/readPage.ts';
 import { ask } from './jobs/ask.ts';
 import { dailyReport } from './jobs/dailyReport.ts';
@@ -77,7 +77,7 @@ Deno.serve(async req => {
     caller = await getCaller(req);
     const body = await req.json().catch(() => ({}));
     job = String(body.job ?? '');
-    if (job === 'status') return json(200, { ready: !!Deno.env.get('XAI_API_KEY'), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
+    if (job === 'status') return json(200, { ready: isReady(), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
     if (!caller.perms.has('ai.use')) throw new HttpError(403, 'The AI is not open to your role.');
 
     const since = new Date(Date.now() - 864e5).toISOString();
