@@ -3,9 +3,10 @@
 // rules apply). The model writes words; it never changes figures.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { askForJson, type Usage } from '../provider.ts';
+import { Coder, CODE_NOTE } from '../coding.ts';
 
 /** The branch's day as recorded: production, sales, payments, expenses — names, not ids. */
-async function dayFacts(db: SupabaseClient, branchId: string, day: string) {
+async function dayFacts(db: SupabaseClient, branchId: string, day: string, coder: Coder) {
   const [prod, sales, pays, exps, products, colors, accounts, cats] = await Promise.all([
     db.from('production_batches').select('cement_bags, status, outputs:production_batch_outputs(product_id, color_id, pieces_cast, pieces_passed)').eq('branch_id', branchId).eq('batch_date', day).neq('status', 'void'),
     db.from('sales').select('sale_no, stage, walk_in_name, customer:customers(name), total, lines:sale_lines(product_id, color_id, item_name, quantity, price, total)').eq('branch_id', branchId).eq('sale_date', day).in('stage', ['order', 'invoice']),
@@ -27,7 +28,7 @@ async function dayFacts(db: SupabaseClient, branchId: string, day: string) {
       // deno-lint-ignore no-explicit-any
       outputs: (b.outputs ?? []).map((o: any) => ({ product: P(o.product_id), colour: C(o.color_id), pieces: o.pieces_cast, passed: o.pieces_passed })) })),
     // deno-lint-ignore no-explicit-any
-    sales: (sales.data ?? []).map((x: any) => ({ no: x.sale_no, customer: x.customer?.name ?? x.walk_in_name ?? 'Walk-in', total: x.total,
+    sales: (sales.data ?? []).map((x: any) => ({ no: x.sale_no, customer: x.customer?.name || x.walk_in_name ? coder.code(x.customer?.name || x.walk_in_name, 'CUST') : 'Walk-in', total: x.total,
       // deno-lint-ignore no-explicit-any
       lines: (x.lines ?? []).map((l: any) => ({ item: l.item_name || P(l.product_id), colour: C(l.color_id), qty: l.quantity, price: l.price, total: l.total })) })),
     // deno-lint-ignore no-explicit-any
@@ -43,7 +44,8 @@ Style: like the branch's WhatsApp report — short lines, Swahili headings with 
 "MAUZO" (sales: item — quantity — amount, then total and how it was paid), "MATUMIZI" (expenses), "STOO" (stock notes).
 Use only the figures given; never invent one. Money as "Tsh 1,250,000". Leave out a section that has no figures.
 If a sent report is given, list each real difference between it and MOIS in "differences" (what the report says, what MOIS has,
-and the likely reason in a few words, e.g. "not yet recorded in MOIS", "different product name", "typing slip"). Ignore wording-only differences.`;
+and the likely reason in a few words, e.g. "not yet recorded in MOIS", "different product name", "typing slip"). Ignore wording-only differences.
+${CODE_NOTE}`;
 
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['report', 'differences'],
@@ -64,9 +66,11 @@ export type ReportResult = { report: string; differences: { item: string; report
 export async function dailyReport(p: { branchId: string; branch: string; day: string; sent?: string }, db: SupabaseClient): Promise<{ result: ReportResult; usage: Usage }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.day)) throw new Error('Pick a day.');
   if (!p.branchId) throw new Error('Pick a branch.');
-  const facts = JSON.stringify(await dayFacts(db, p.branchId, p.day));
+  const coder = new Coder();
+  if (p.sent?.trim()) await coder.learn(db);
+  const facts = JSON.stringify(await dayFacts(db, p.branchId, p.day, coder));
   if (facts.length > 120000) throw new Error('Too many figures for one day.');
-  const text = `Branch: ${p.branch}\nDay: ${p.day}\nMOIS figures (JSON):\n${facts}` + (p.sent?.trim() ? `\n\nReport sent on WhatsApp:\n${p.sent.slice(0, 20000)}` : '');
+  const text = `Branch: ${p.branch}\nDay: ${p.day}\nMOIS figures (JSON):\n${facts}` + (p.sent?.trim() ? `\n\nReport sent on WhatsApp:\n${coder.text(p.sent.slice(0, 20000))}` : '');
   const { data, usage } = await askForJson<ReportResult>({ system: SYSTEM, parts: [{ type: 'text', text }], schemaName: 'daily_report', schema: SCHEMA, effort: 'low' });
-  return { result: data, usage };
+  return { result: coder.restore(data), usage };
 }

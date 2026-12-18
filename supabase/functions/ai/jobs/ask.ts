@@ -4,6 +4,7 @@
 // worked out here in code, not by the model.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { askWithTools, type Tool, type Usage } from '../provider.ts';
+import { Coder, CODED, CODE_NOTE } from '../coding.ts';
 
 // tables (and columns) the AI may read — no staff pay, no supplier bank details
 const TABLES: Record<string, string[]> = {
@@ -109,8 +110,12 @@ export async function ask(p: { question: string; history?: { q: string; a: strin
 }): Promise<{ answer: string; usage: Usage; toolCalls: number }> {
   const question = String(p.question ?? '').trim().slice(0, 2000);
   if (!question) throw new Error('Type a question.');
+  // names and phones go out as codes and come back as real names (coding.ts)
+  const coder = new Coder();
+  await coder.learn(ctx.db);
 
-  const run = async (name: string, a: Record<string, unknown>) => {
+  const run = async (name: string, coded: Record<string, unknown>) => {
+    const a = coder.restore(coded);                 // the AI filters by codes; the database needs the real values
     const table = String(a.table);
     const filters = (a.filters as Filter[]) ?? [];
     if (name === 'list_rows') {
@@ -121,7 +126,7 @@ export async function ask(p: { question: string; history?: { q: string; a: strin
       if (a.order_by) { checkCols(table, [String(a.order_by)]); q = q.order(String(a.order_by), { ascending: !a.descending }); }
       const { data, error } = await q.limit(Math.min(200, Number(a.limit) || 50));
       if (error) throw new Error(error.message);
-      return { rows: data, count: data?.length ?? 0 };
+      return { rows: coder.rows(data, CODED[table] ?? {}), count: data?.length ?? 0 };
     }
     if (name === 'summarize') {
       const group = (a.group_by as string[]) ?? []; const sums = (a.sum_columns as string[]) ?? [];
@@ -145,7 +150,7 @@ export async function ask(p: { question: string; history?: { q: string; a: strin
         read += data?.length ?? 0;
         if ((data?.length ?? 0) < 1000) break;
       }
-      const groups = [...acc.values()].map(e => ({ ...e.group, rows: e.count, ...Object.fromEntries(Object.entries(e.sums).map(([k, v]) => [`sum_${k}`, Math.round(v * 1000) / 1000])) }));
+      const groups = [...acc.values()].map(e => ({ ...Object.fromEntries(Object.entries(e.group).map(([k, v]) => [k, CODED[table]?.[k.split(':')[0]] ? coder.code(v, CODED[table][k.split(':')[0]]) : v])), rows: e.count, ...Object.fromEntries(Object.entries(e.sums).map(([k, v]) => [`sum_${k}`, Math.round(v * 1000) / 1000])) }));
       return { groups: groups.slice(0, 300), groups_total: groups.length, rows_read: read };
     }
     throw new Error(`Unknown tool ${name}`);
@@ -162,13 +167,14 @@ Money is Tanzanian shillings: write "Tsh 1,250,000". Dates as day/month/year (16
 Keep answers short and plain: the figure first, then at most a few lines or a small table. Say clearly when data is missing.
 ${ctx.analysis ? 'This person may ask for analysis, plans and projections: base projections on recorded history, say which period you used and that it is an estimate.' : 'If asked for company-wide analysis or projections beyond their branches, say that is for directors.'}
 You cannot change any record; if asked to, say which page in MOIS does it.
+${CODE_NOTE}
 Readable tables and columns:
 ${schema}`;
 
-  const prior = (p.history ?? []).slice(-4).map(h => `Earlier question: ${h.q}\nYour answer: ${h.a}`).join('\n\n');
+  const prior = (p.history ?? []).slice(-4).map(h => `Earlier question: ${coder.text(h.q)}\nYour answer: ${coder.text(h.a)}`).join('\n\n');
   const { text, usage, toolCalls } = await askWithTools({
-    system, question: prior ? `${prior}\n\nNew question: ${question}` : question,
+    system, question: prior ? `${prior}\n\nNew question: ${coder.text(question)}` : coder.text(question),
     tools: TOOLS, run, effort: ctx.analysis ? 'medium' : 'low', maxRounds: 10,
   });
-  return { answer: text || 'No answer came back. Try asking in other words.', usage, toolCalls };
+  return { answer: text ? coder.restore(text) : 'No answer came back. Try asking in other words.', usage, toolCalls };
 }

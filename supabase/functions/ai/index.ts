@@ -16,6 +16,9 @@ import { dailyReport } from './jobs/dailyReport.ts';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+// photos can't be coded (names are in the picture); the user still wants them read by the AI (2026-12-18: "photos also use ai").
+// Secret AI_PHOTOS = off turns photo reading off again (free reader only).
+const photosOn = () => Deno.env.get('AI_PHOTOS') !== 'off';
 const DAILY_LIMIT = 300;   // AI calls a person a day — a guard against a runaway bill
 
 const CORS = {
@@ -77,7 +80,7 @@ Deno.serve(async req => {
     caller = await getCaller(req);
     const body = await req.json().catch(() => ({}));
     job = String(body.job ?? '');
-    if (job === 'status') return json(200, { ready: isReady(), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
+    if (job === 'status') return json(200, { ready: isReady(), photos: photosOn(), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
     if (!caller.perms.has('ai.use')) throw new HttpError(403, 'The AI is not open to your role.');
 
     const since = new Date(Date.now() - 864e5).toISOString();
@@ -86,6 +89,7 @@ Deno.serve(async req => {
 
     const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);   // Tanzania, UTC+3
     if (job === 'read_page') {
+      if (!photosOn()) throw new HttpError(403, 'Photos are read by the free reader (AI photo reading is off).');
       const { result, usage } = await readPage({ kind: String(body.kind ?? ''), images: body.images ?? [] });
       await log(caller, job, usage, true, `${result.rows.length} rows`);
       return json(200, result);

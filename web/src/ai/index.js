@@ -1,9 +1,9 @@
 /*
- * MOIS AI — the app's ONE entry to the AI (2026-12-18, OpenAI gpt-6-luna behind the `ai` server function).
+ * MOIS AI — the app's ONE entry to the AI (2026-12-18, Google Gemini free tier behind the `ai` server function; names coded on the server).
  * Pages import only from 'src/ai'. The AI company, key and prompts live in supabase/functions/ai, so
  * refactoring pages never touches the AI, and changing the AI never touches pages.
  *
- *   aiStatus()                       → { ready, allowed, analysis }   (cached for the session)
+ *   aiStatus()                       → { ready, photos, allowed, analysis }   (cached for the session)
  *   aiReadFile(file, kind, onStep)   → { rows, text, notes } | null   (photos + scanned PDFs; null = not for the AI)
  *   aiAsk(question, history)         → answer text
  *   aiDailyReport({branch_id, day, sent})   → { report, differences }   (figures read on the server as you)
@@ -72,7 +72,7 @@ async function scannedPdfPages(file) {
 export async function aiReadFile(file, kind, onStep) {
   if (!isPicture(file) && !isPdf(file)) return null;
   const st = await aiStatus();
-  if (!st.ready || !st.allowed) return null;
+  if (!st.ready || !st.allowed || !st.photos) return null;   // photo reading can be switched off on the server (AI_PHOTOS = off)
   const images = isPicture(file) ? [await pictureToJpeg(file)] : await scannedPdfPages(file);
   if (!images) return null;
   onStep?.(`AI reading ${images.length} page${images.length === 1 ? '' : 's'}`);
