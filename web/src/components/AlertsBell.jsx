@@ -14,7 +14,9 @@ const writeSeen = v => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(v))
  * The alert bell (PRD 4.16, 2026-10-30), beside the theme switch: what needs
  * this person now, at the chosen branch (lib/alerts). The badge counts alerts
  * that are new or have grown since the bell was last opened; opening it marks
- * them seen. Refreshed on every page change and every two minutes.
+ * them seen. Refreshed every two minutes, on a branch change, and on a page change
+ * when the last check is over a minute old — after the page's own data (2 s), so
+ * the ~10 checks never slow a page down (2026-12-18).
  */
 export default function AlertsBell() {
   const { organization, can, session } = useAuth();
@@ -26,14 +28,16 @@ export default function AlertsBell() {
   const [seen, setSeen] = useState(readSeen);
   const box = useRef(null);
   const today = orgToday(organization?.timezone);
+  const lastLoad = useRef({ at: 0, key: '' });
 
   useEffect(() => {
     if (!session) return undefined;
     let live = true;
-    const load = () => loadAlerts({ can, inBranch, today }).then(a => { if (live) setAlerts(a); });
-    load();
+    const load = () => { lastLoad.current = { at: Date.now(), key: String(branchId) }; return loadAlerts({ can, inBranch, today }).then(a => { if (live) setAlerts(a); }); };
+    const stale = lastLoad.current.key !== String(branchId) || Date.now() - lastLoad.current.at > 60000;
+    const first = stale ? setTimeout(load, lastLoad.current.at ? 2000 : 1500) : null;
     const t = setInterval(load, 120000);
-    return () => { live = false; clearInterval(t); };
+    return () => { live = false; clearTimeout(first); clearInterval(t); };
   }, [session, branchId, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return undefined;

@@ -72,7 +72,7 @@ export default function Production() {
     setError('');
     const byBranch = q => (branchId ? q.eq('branch_id', branchId) : q);
     try {
-      const [r, b, rr, rv, va, fl] = await Promise.all([
+      const [r, b, rr, rv, va, fl, og] = await Promise.all([
         loadInventoryRefs(),
         byBranch(supabase.from('production_batches').select('*, materials:production_batch_materials(*), outputs:production_batch_outputs(*), rejects:production_batch_rejects(*)'))
           .order('batch_date', { ascending: false }).order('created_at', { ascending: false }).limit(500),
@@ -80,11 +80,12 @@ export default function Production() {
         byBranch(supabase.from('recipe_versions').select('id, branch_id, category_id, color_id, version_number, effective_date, status, items:recipe_items(material_id, quantity, unit_id), products:recipe_version_products(product_id)').eq('status', 'active')),
         byBranch(supabase.from('production_material_variance').select('*')),
         supabase.from('review_flags').select('entity_id, reason').eq('entity_type', 'production_batch').eq('status', 'open'),
+        supabase.from('organizations').select('curing_days, min_curing_days').eq('id', organization.id).maybeSingle(),   // with the rest, not after (2026-12-18)
       ]);
       const err = b.error || rr.error || rv.error || va.error || fl.error;
       if (err) throw err;
       setRefs(r);
-      const { data: o } = await supabase.from('organizations').select('*').eq('id', organization.id).maybeSingle();
+      const o = og.data;
       if (o?.curing_days != null) setCuringDays(o.curing_days);
       setMinCuring(o?.min_curing_days ?? null);
       setBatches(b.data || []);
