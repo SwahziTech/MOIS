@@ -3,7 +3,7 @@
  * Pages import only from 'src/ai'. The AI company, key and prompts live in supabase/functions/ai, so
  * refactoring pages never touches the AI, and changing the AI never touches pages.
  *
- *   aiStatus()                       → { ready, photos, allowed, analysis }   (cached for the session)
+ *   aiStatus()                       → { ready, photos, teach, allowed, analysis }   (cached for the session)
  *   aiReadFile(file, kind, onStep)   → { rows, text, notes } | null   (photos + scanned PDFs; null = not for the AI)
  *   aiAsk(question, history)         → answer text
  *   aiDailyReport({branch_id, day, sent})   → { report, differences }   (figures read on the server as you)

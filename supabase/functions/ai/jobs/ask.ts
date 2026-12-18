@@ -5,6 +5,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { askWithTools, type Tool, type Usage } from '../provider.ts';
 import { Coder, CODED, CODE_NOTE } from '../coding.ts';
+import { teachNotes } from '../notes.ts';
 
 // tables (and columns) the AI may read — no staff pay, no supplier bank details
 const TABLES: Record<string, string[]> = {
@@ -266,6 +267,7 @@ export async function ask(p: { question: string; history?: { q: string; a: strin
   };
 
   const schema = Object.entries(TABLES).map(([t, c]) => `${t}(${c.join(', ')})`).join('\n');
+  const notes = await teachNotes(ctx.db, coder, ctx.branches);
   const system = `You are Ask MOIS, the assistant inside MOIS, a management app for a concrete products factory in Tanzania
 (blocks "Tofali", paving, curbstones, slabs, nguzo poles...). Today is ${ctx.today}. The person asking is a ${ctx.role}
 who can see these branches: ${ctx.branches.map(b => `${b.name} (${b.id})`).join(', ') || 'none'}.
@@ -292,7 +294,7 @@ date, and point to their own purchase prices first.
 Anything else (news, sport, other companies, people, unrelated topics): reply that you only help with this business, its products
 and concrete.
 ${CODE_NOTE}
-Readable tables and columns:
+${notes}Readable tables and columns:
 ${schema}`;
 
   const prior = (p.history ?? []).slice(-4).map(h => `Earlier question: ${coder.text(h.q)}\nYour answer: ${coder.text(h.a)}`).join('\n\n');

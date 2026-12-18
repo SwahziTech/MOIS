@@ -1,7 +1,8 @@
 /*
- * Ask MOIS panel (2026-12-18). Opened from the button next to the company name (computer top bar and phone header).
- * Three tabs: Ask (questions about your data), Report (today's report written from MOIS, copy to WhatsApp),
- * Compare (paste the WhatsApp report → what differs from MOIS). Everything goes through src/ai.
+ * Ask MOIS panel (2026-12-18). Opened from the floating button (bottom right, every page).
+ * Tabs: Ask (questions about your data), Report (the day's report written from MOIS, copy to WhatsApp),
+ * Compare (paste the WhatsApp report → what differs from MOIS), Teach (notes it always reads — writers only).
+ * Everything goes through src/ai.
  */
 import { useEffect, useRef, useState } from 'react';
 import { X, Send, Copy, Check } from 'lucide-react';
@@ -10,11 +11,11 @@ import { useBranch } from '../hooks/useBranch';
 import { useAuth } from '../hooks/useAuth';
 import { orgToday } from '../lib/inventory';
 import DateInput from '../components/DateInput';
+import TeachTab from './TeachTab';
 
+const TABS = [['ask', 'Ask'], ['report', 'Report'], ['compare', 'Compare'], ['teach', 'Teach']];
 
-const TABS = [['ask', 'Ask'], ['report', 'Report'], ['compare', 'Compare']];
-
-export default function AskPanel({ onClose, analysis }) {
+export default function AskPanel({ onClose, analysis, teach }) {
   const { branches, branchId } = useBranch();
   const { organization } = useAuth();
   const today = orgToday(organization?.timezone);
@@ -78,7 +79,7 @@ export default function AskPanel({ onClose, analysis }) {
           <button type="button" className="close-x" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </header>
         <div className="ai-tabs">
-          {TABS.map(([k, l]) => (
+          {TABS.filter(([k]) => k !== 'teach' || teach).map(([k, l]) => (
             <button key={k} type="button" className={`filter-chip${tab === k ? ' is-on' : ''}`} onClick={() => { setTab(k); setRep(null); }}>{l}</button>
           ))}
         </div>
@@ -115,7 +116,9 @@ export default function AskPanel({ onClose, analysis }) {
           </>
         )}
 
-        {tab !== 'ask' && (
+        {tab === 'teach' && <TeachTab />}
+
+        {(tab === 'report' || tab === 'compare') && (
           <div className="ai-body">
             {pickers}
             {tab === 'compare' && (

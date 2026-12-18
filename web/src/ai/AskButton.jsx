@@ -23,7 +23,7 @@ export default function AskButton() {
           <Sparkles size={20} /><span>Ask</span>
         </button>
       )}
-      {open && <Suspense fallback={null}><AskPanel analysis={st.analysis} onClose={() => setOpen(false)} /></Suspense>}
+      {open && <Suspense fallback={null}><AskPanel analysis={st.analysis} teach={st.teach} onClose={() => setOpen(false)} /></Suspense>}
     </>
   );
 }

@@ -44,6 +44,17 @@ body:has(.viewas-bar) .ai-fab { bottom: 64px; }
 .ai-diff th, .ai-diff td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .ai-foot { padding: 6px 16px 10px; color: var(--text-muted); font-size: var(--text-xs); }
 
+/* Teach tab */
+.ai-teach-intro { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.ai-teach-form { display: flex; flex-direction: column; gap: 8px; }
+.ai-teach-form textarea { resize: vertical; }
+.ai-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ai-notes li { position: relative; padding: 9px 40px 9px 11px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.ai-note-text { font-size: var(--text-sm); white-space: pre-wrap; }
+.ai-note-meta { margin-top: 3px; color: var(--text-muted); font-size: var(--text-xs); }
+.ai-note-del { position: absolute; top: 6px; right: 6px; }
+.ai-hint .ai-sample { cursor: pointer; }
+
 /* phone: the panel fills the screen */
 @media (max-width: 767px) {
   .ai-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 52px; height: 52px; padding: 0; justify-content: center; }

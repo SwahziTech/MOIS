@@ -4,6 +4,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { askForJson, type Usage } from '../provider.ts';
 import { Coder, CODE_NOTE } from '../coding.ts';
+import { teachNotes } from '../notes.ts';
 
 /** The branch's day as recorded: production, sales, payments, expenses — names, not ids. */
 async function dayFacts(db: SupabaseClient, branchId: string, day: string, coder: Coder) {
@@ -67,10 +68,11 @@ export async function dailyReport(p: { branchId: string; branch: string; day: st
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.day)) throw new Error('Pick a day.');
   if (!p.branchId) throw new Error('Pick a branch.');
   const coder = new Coder();
-  if (p.sent?.trim()) await coder.learn(db);
+  await coder.learn(db);
+  const notes = await teachNotes(db, coder, [{ id: p.branchId, name: p.branch }], p.branchId);
   const facts = JSON.stringify(await dayFacts(db, p.branchId, p.day, coder));
   if (facts.length > 120000) throw new Error('Too many figures for one day.');
   const text = `Branch: ${p.branch}\nDay: ${p.day}\nMOIS figures (JSON):\n${facts}` + (p.sent?.trim() ? `\n\nReport sent on WhatsApp:\n${coder.text(p.sent.slice(0, 20000))}` : '');
-  const { data, usage } = await askForJson<ReportResult>({ system: SYSTEM, parts: [{ type: 'text', text }], schemaName: 'daily_report', schema: SCHEMA, effort: 'low' });
+  const { data, usage } = await askForJson<ReportResult>({ system: SYSTEM + notes, parts: [{ type: 'text', text }], schemaName: 'daily_report', schema: SCHEMA, effort: 'low' });
   return { result: coder.restore(data), usage };
 }

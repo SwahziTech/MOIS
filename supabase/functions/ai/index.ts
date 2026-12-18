@@ -80,7 +80,7 @@ Deno.serve(async req => {
     caller = await getCaller(req);
     const body = await req.json().catch(() => ({}));
     job = String(body.job ?? '');
-    if (job === 'status') return json(200, { ready: isReady(), photos: photosOn(), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
+    if (job === 'status') return json(200, { ready: isReady(), photos: photosOn(), teach: caller.perms.has('ai.teach'), allowed: caller.perms.has('ai.use'), analysis: caller.perms.has('ai.analysis') });
     if (!caller.perms.has('ai.use')) throw new HttpError(403, 'The AI is not open to your role.');
 
     const since = new Date(Date.now() - 864e5).toISOString();
