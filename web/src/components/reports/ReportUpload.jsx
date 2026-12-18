@@ -12,6 +12,7 @@ import { useProductionLists } from '../production/BatchNotes';
 import NumberInput from '../NumberInput';
 import SalesUpload from './SalesUpload';
 import { canRead, readFileRows } from '../../lib/fileRead';
+import { aiReadFile } from '../../ai';
 import StockCountUpload from './StockCountUpload';
 import DateInput from '../DateInput';
 
@@ -97,9 +98,15 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
     if (!readable.length) { setReadNote(''); return; }
     setReadNote('Reading…');
     try {
-      const all = { rows: [], text: '' }; const names = [];
+      const all = { rows: [], text: '' }; const names = []; const notes = [];
+      const aiKind = kind === 'stock' ? 'stock_count' : kind;
       for (const f of readable) {
-        const r = await readFileRows(f, step => setReadNote(`Reading ${f.name} — ${step}… (a photo takes up to a minute)`));
+        const step = s => setReadNote(`Reading ${f.name} — ${s}… (a photo takes up to a minute)`);
+        // photos and scans: the AI (2026-12-18) when it is open to this person; otherwise / if it fails, the free reader
+        let r = null;
+        try { r = await aiReadFile(f, aiKind, step); } catch (e) { notes.push(`AI: ${e?.message || e} — used the free reader.`); }
+        if (r?.notes) notes.push(r.notes);
+        if (!r) r = await readFileRows(f, step);
         if (!r) { names.push(`${f.name} (nothing readable)`); continue; }
         if (r.weak && !r.rows.length) { names.push(`${f.name} (not clear enough — handwriting or a blurred photo)`); continue; }
         all.rows.push(...r.rows); all.text += (all.text ? '\n' : '') + r.text; names.push(f.name);
@@ -107,7 +114,7 @@ export default function ReportUpload({ refs, branchId, branchName, today }) {
       if (!all.rows.length && !all.text.trim()) { setReadNote(`Couldn't read ${names.join(', ')}. Type the rows from the picture.`); return; }
       if (kind === 'production') { setText(all.text); readIt(all.text); }
       else setLoaded({ seq: Date.now(), rows: all.rows, text: all.text, name: names.join(', ') });
-      setReadNote(`Read from ${names.join(', ')} — check the rows below.`);
+      setReadNote(`Read from ${names.join(', ')} — check the rows below.${notes.length ? ` ${notes.join(' ')}` : ''}`);
     } catch (err) {
       setReadNote(`Couldn't read the file: ${err?.message || err}`);
     }
