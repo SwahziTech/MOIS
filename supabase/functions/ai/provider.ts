@@ -160,7 +160,16 @@ export async function askWithTools(o: {
             response: { output: out.length > 60000 ? `${out.slice(0, 60000)}…(cut)` : JSON.parse(out) } } });
         }
         contents.push({ role: 'user', parts: replies });
-        r = await postTo(model, { ...base, contents }, NEXT_WAIT_MS);
+        // last allowed round: no more look-ups, the model must answer with what it has
+        const lastRound = round === (o.maxRounds ?? 8) - 1;
+        r = await postTo(model, { ...base, contents, ...(lastRound ? { toolConfig: { functionCallingConfig: { mode: 'NONE' } } } : {}) }, NEXT_WAIT_MS);
+        usageOf(r, usage);
+      }
+      if (!textOf(r).trim() && !partsOf(r).some(p => p.functionCall)) {
+        // the model went quiet: ask once more for the written answer
+        contents.push(r.candidates?.[0]?.content ?? { role: 'model', parts: [{ text: '' }] });
+        contents.push({ role: 'user', parts: [{ text: 'Write your answer now from what you found.' }] });
+        r = await postTo(model, { ...base, contents, toolConfig: { functionCallingConfig: { mode: 'NONE' } } }, NEXT_WAIT_MS);
         usageOf(r, usage);
       }
       return { text: textOf(r).trim(), usage, toolCalls: calls };

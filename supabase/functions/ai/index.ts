@@ -98,7 +98,7 @@ Deno.serve(async req => {
       const r = await ask({ question: body.question, history: body.history }, {
         db: caller.db, role: caller.role, analysis: caller.perms.has('ai.analysis'), branches: caller.branches, today,
       });
-      await log(caller, job, r.usage, true, `${r.toolCalls} look-ups`);
+      await log(caller, job, r.usage, true, `${r.toolCalls} look-ups: ${r.used.join(', ')}`);
       return json(200, { answer: r.answer });
     }
     if (job === 'daily_report') {
