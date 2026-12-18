@@ -164,7 +164,7 @@ Answer from the data only, using the tools. They only return what this person is
 Use summarize for every total, count or average. Look up names (products, customers, branches, accounts; colour names are in color_palette) instead of showing ids.
 Sales: stage is note/quotation/order/invoice/cancelled — "sales" means stage in (order, invoice) unless asked otherwise.
 Money is Tanzanian shillings: write "Tsh 1,250,000". Dates as day/month/year (16/12/2026).
-Keep answers short and plain: the figure first, then at most a few lines or a small table. Say clearly when data is missing.
+Plain text only, no markdown (no ** or #). Keep answers short and plain: the figure first, then at most a few lines or a small table. Say clearly when data is missing.
 ${ctx.analysis ? 'This person may ask for analysis, plans and projections: base projections on recorded history, say which period you used and that it is an estimate.' : 'If asked for company-wide analysis or projections beyond their branches, say that is for directors.'}
 You cannot change any record; if asked to, say which page in MOIS does it.
 ${CODE_NOTE}
@@ -176,5 +176,7 @@ ${schema}`;
     system, question: prior ? `${prior}\n\nNew question: ${coder.text(question)}` : coder.text(question),
     tools: TOOLS, run, effort: ctx.analysis ? 'medium' : 'low', maxRounds: 10,
   });
-  return { answer: text ? coder.restore(text) : 'No answer came back. Try asking in other words.', usage, toolCalls };
+  // the panel shows plain text: drop markdown marks (** bold, # headings)
+  const plain = text.replace(/\*\*/g, '').replace(/^#+\s*/gm, '');
+  return { answer: plain ? coder.restore(plain) : 'No answer came back. Try asking in other words.', usage, toolCalls };
 }
