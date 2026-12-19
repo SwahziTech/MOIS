@@ -252,7 +252,7 @@ export function RequestsPanel({ refs, branchId, inBranch, people, money = v => v
       {error && <div className="alert alert-error">{error}</div>}
       <div className="card"><div className="table-container">
         <table className="pc">
-          <thead><tr><th>No.</th><th>Asked</th><th>By</th><th>Needed by</th><th>What</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+          <thead><tr><th>No.</th><th>Asked</th><th>By</th><th>Needed by</th><th>What</th><th aria-label="Actions" /><th>Status</th></tr></thead>
           <tbody>
             {rows === null ? <tr><td colSpan={7}><span className="skeleton" /></td></tr>
             : here.length === 0 ? <tr><td colSpan={7} className="text-muted">Nothing waiting to be bought.</td></tr>
@@ -263,16 +263,16 @@ export function RequestsPanel({ refs, branchId, inBranch, people, money = v => v
                 <td>{people[r.requested_by] ?? ''}</td>
                 <td>{tableDate(r.needed_by) ?? ''}</td>
                 <td>{[...(r.lines || [])].sort((x, y) => x.line_no - y.line_no).map(l => <div key={l.id}>{lineText(refs, l, cats, money)}</div>)}</td>
-                <td>{(() => { const pb = orders[r.id] && orderState(orders[r.id], buys[orders[r.id].id], refs).badge; return pb
-                  ? <span className={`badge ${pb[1]}`} title={pb[2]}>{pb[0]}</span>
-                  : <span className={`badge ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span>; })()}
-                  {orders[r.id] && <SlipButtons compact slips={slips[orders[r.id].id]} onOpen={setSlipOpen} />}
-                  {r.decision_note && <div className="pl-help">{r.decision_note}</div>}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                   {orders[r.id] && canBuy(r.branch_id) && goodsLeftOf(orders[r.id], buys[orders[r.id].id], refs).length > 0 && (
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => onReceive?.(purchaseFromOrder(orders[r.id], buys[orders[r.id].id], refs))}>Record purchase</button>
                   )}
                 </td>
+                <td>{(() => { const pb = orders[r.id] && orderState(orders[r.id], buys[orders[r.id].id], refs).badge; return pb
+                  ? <span className={`badge ${pb[1]}`} title={pb[2]}>{pb[0]}</span>
+                  : <span className={`badge ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span>; })()}
+                  {orders[r.id] && <SlipButtons compact slips={slips[orders[r.id].id]} onOpen={setSlipOpen} />}
+                  {r.decision_note && <div className="pl-help">{r.decision_note}</div>}</td>
               </tr>
             ))}
           </tbody>
@@ -615,7 +615,7 @@ export function OrdersPanel({ refs, branchId, inBranch, fromRequest, onUsedReque
       {error && <div className="alert alert-error">{error}</div>}
       <div className="card"><div className="table-container">
         <table>
-          <thead><tr><th>PO</th><th>Date</th><th>Supplier</th><th>What · received / ordered</th><th className="num">Value (TZS)</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>PO</th><th>Date</th><th>Supplier</th><th>What · received / ordered</th><th className="num">Value (TZS)</th><th /><th>Status</th></tr></thead>
           <tbody>
             {rows === null ? <tr><td colSpan={7}><span className="skeleton" /></td></tr>
             : here.length === 0 ? <tr><td colSpan={7} className="text-muted">No purchase orders yet.</td></tr>
@@ -636,8 +636,6 @@ export function OrdersPanel({ refs, branchId, inBranch, fromRequest, onUsedReque
                     return <div key={l.id}>{it?.name ?? '—'} <span className="pl-help">{qtyText(r2((got[l.id] ?? 0) / f))} / {qtyText(Number(l.quantity))} {refs?.unitById[l.unit_id]?.symbol ?? ''}</span></div>;
                   })}</td>
                   <td className="num">{valueOf(po) ? formatAmount(valueOf(po)) : ''}</td>
-                  <td><span className={`badge ${st === 'received' ? 'badge-success' : st === 'part' ? 'badge-warning' : PO[po.status]?.[1] ?? 'badge-info'}`}>{st === 'received' ? 'Received' : st === 'part' ? 'Part received' : PO[po.status][0]}</span>
-                    {po.close_reason && <div className="pl-help">{po.close_reason}</div>}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     {po.status === 'open' && hasGoodsToCome(po) && canReceive(po.branch_id) && <button type="button" className="btn btn-primary btn-sm" onClick={() => receive(po)}>Receive goods</button>}
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.open(`/print/po/${po.id}`, '_blank', 'noopener')}><Printer size={13} /> Print</button>
@@ -646,6 +644,8 @@ export function OrdersPanel({ refs, branchId, inBranch, fromRequest, onUsedReque
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setClosing({ po, cancel: st === 'open' })}>{st === 'open' ? 'Cancel…' : 'Close…'}</button>
                     </>}
                   </td>
+                  <td><span className={`badge ${st === 'received' ? 'badge-success' : st === 'part' ? 'badge-warning' : PO[po.status]?.[1] ?? 'badge-info'}`}>{st === 'received' ? 'Received' : st === 'part' ? 'Part received' : PO[po.status][0]}</span>
+                    {po.close_reason && <div className="pl-help">{po.close_reason}</div>}</td>
                 </tr>
               );
             })}

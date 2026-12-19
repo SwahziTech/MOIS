@@ -109,7 +109,7 @@ export default function Suppliers({ inTab = false, newTick = 0 } = {}) {
         {error ? <ErrorState message={error} onRetry={load} /> : (
           <div className="table-container">
             <table>
-              <thead><tr><th>Supplier</th><th>Contact</th><th>Bought from them{branchId ? ` (${branchName})` : ''}</th><th>Purchases</th><th>Status</th>{canWrite && <th aria-label="Actions" />}</tr></thead>
+              <thead><tr><th>Supplier</th><th>Contact</th><th>Bought from them{branchId ? ` (${branchName})` : ''}</th><th>Purchases</th>{canWrite && <th aria-label="Actions" />}<th>Status</th></tr></thead>
               <tbody>
                 {loading ? Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} cols={6} />)
                 : sortedShown.length === 0 ? (
@@ -122,8 +122,8 @@ export default function Suppliers({ inTab = false, newTick = 0 } = {}) {
                     <td className="text-sm text-muted">{bought[s.id] ? [...bought[s.id].items].sort().join(', ') : '—'}</td>
                     <td className="text-sm">{bought[s.id] ? <>{bought[s.id].count} <span className="text-muted">· last {bought[s.id].last}</span>{bought[s.id].owed > 0 && <div className="text-xs">{money(Math.round(bought[s.id].owed * 100) / 100)} to pay</div>}
                       <div><button type="button" className="link-btn text-xs" onClick={() => window.open(`/print/supplier-statement/${s.id}`, '_blank', 'noopener')}>Statement</button></div></> : <span className="text-muted">none yet</span>}</td>
-                    <td><span className={`badge ${s.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{s.status}</span></td>
                     {canWrite && <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(s)}>Edit</button></td>}
+                    <td><span className={`badge ${s.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{s.status}</span></td>
                   </tr>
                 ))}
               </tbody>

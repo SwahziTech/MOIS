@@ -180,8 +180,8 @@ export default function Recipes() {
                   <th>Materials (per batch)</th>
                   <th>Products</th>
                   <th>Effective</th>
-                  <th>Status</th>
                   <th aria-label="Actions" />
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,17 +209,17 @@ export default function Recipes() {
                       </td>
                       <td>{r.links?.length ?? 0}</td>
                       <td className="text-muted">{tableDate(r.effective_date)}</td>
-                      <td>
-                        <span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
-                          {r.status}
-                        </span>
-                      </td>
                       <td style={{ textAlign: 'right' }}>
                         {canWriteAt(r.branch_id) && (
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ recipe: r })}>
                             {r.status === 'active' ? 'Change' : 'View'}
                           </button>
                         )}
+                      </td>
+                      <td>
+                        <span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
+                          {r.status}
+                        </span>
                       </td>
                     </tr>
                   )).concat(following.flatMap(x => {
@@ -240,8 +240,8 @@ export default function Recipes() {
                         <td style={{ fontSize: 'var(--text-xs)' }}>{r ? <IngredientBadges items={r.items} /> : <span className="text-muted">No active recipe there</span>}</td>
                         <td title={x.products.map(p => p.canonical_name).join(', ')}>{x.products.length}</td>
                         <td className="text-muted">{r ? tableDate(r.effective_date) : '—'}</td>
-                        <td><span className="badge badge-success">active</span></td>
                         <td style={{ textAlign: 'right' }}>{change}</td>
+                        <td><span className="badge badge-success">active</span></td>
                       </tr>
                     ));
                   }))

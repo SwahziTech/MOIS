@@ -217,16 +217,16 @@ function LayerList({ branchId, row, unit, money }) {
   if (!layers.length) return <p className="pl-help">No stock left.</p>;
   return (
     <table className="rd-table">
-      <thead><tr><th>Produced</th><th>Stage</th><th style={{ textAlign: 'right' }}>Left</th><th style={{ textAlign: 'right' }}>Cost / {unit}</th><th style={{ textAlign: 'right' }}>Value</th><th /></tr></thead>
+      <thead><tr><th>Produced</th><th style={{ textAlign: 'right' }}>Left</th><th style={{ textAlign: 'right' }}>Cost / {unit}</th><th style={{ textAlign: 'right' }}>Value</th><th /><th>Stage</th></tr></thead>
       <tbody>
         {[...layers].reverse().map((l, i) => (   /* newest on top (locked 2026-10-25) */
           <tr key={i}>
             <td>{tableDate(l.date)}</td>
-            <td>{l.stage === 'curing' ? 'curing' : l.stage === 'released' ? 'released' : l.batch ? '—' : 'opening stock'}</td>
             <td style={{ textAlign: 'right' }}>{qtyText(round(Number(l.quantity)))} {unit}</td>
             <td style={{ textAlign: 'right' }}>{l.cost != null ? money(round(Number(l.cost))) : '—'}</td>
             <td style={{ textAlign: 'right' }}>{l.cost != null ? money(round(Number(l.cost) * Number(l.quantity))) : '—'}</td>
             <td className={l.estimated ? 'co-est-txt' : 'pl-help'}>{l.estimated ? 'estimated at price' : l.cost == null ? 'no price' : 'production cost'}</td>
+            <td>{l.stage === 'curing' ? 'curing' : l.stage === 'released' ? 'released' : l.batch ? '—' : 'opening stock'}</td>
           </tr>
         ))}
       </tbody>

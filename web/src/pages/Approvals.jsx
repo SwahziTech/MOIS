@@ -120,7 +120,7 @@ export default function Approvals() {
         {error ? <ErrorState message={error} onRetry={load} /> : (
           <div className="table-container">
             <table>
-              <thead><tr><th>Request</th><th>Branch</th><th>Asked by</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+              <thead><tr><th>Request</th><th>Branch</th><th>Asked by</th><th aria-label="Actions" /><th>Status</th></tr></thead>
               <tbody>
                 {!loading && tab === 'pending' && cashHere.map(c => {
                   const to = `/weekly-cash?open=${c.id}&branch=${c.branch_id}`;
@@ -132,10 +132,10 @@ export default function Approvals() {
                       </td>
                       <td className="text-muted">{branches[c.branch_id] ?? '—'}</td>
                       <td className="text-sm">{people[c.submitted_by] ?? '—'}<div className="text-xs text-muted">{when(c.submitted_at)}</div></td>
-                      <td><span className="badge badge-warning">submitted</span></td>
                       <td style={{ textAlign: 'right', minWidth: 220 }}>
                         <Link to={to} className={`btn btn-sm ${canAt('cash.branch_approve', c.branch_id) ? 'btn-primary' : 'btn-ghost'}`}>{canAt('cash.branch_approve', c.branch_id) ? 'Check & post' : 'Open'}</Link>
                       </td>
+                      <td><span className="badge badge-warning">submitted</span></td>
                     </tr>
                   );
                 })}
@@ -164,12 +164,6 @@ export default function Approvals() {
                         {people[r.requested_by] ?? '—'}
                         <div className="text-xs text-muted">{when(r.requested_at)}</div>
                       </td>
-                      <td>
-                        <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span>
-                        {r.decided_at && r.status !== 'withdrawn' && (
-                          <div className="text-xs text-muted">{people[r.decided_by] ?? ''} · {when(r.decided_at)}</div>
-                        )}
-                      </td>
                       <td style={{ textAlign: 'right', minWidth: 220 }} onClick={e => e.stopPropagation()}>
                         {r.status === 'pending' && canDecide && (
                           <div className="flex flex-col gap-4" style={{ alignItems: 'flex-end' }}>
@@ -185,6 +179,12 @@ export default function Approvals() {
                           <button type="button" className="btn btn-ghost btn-sm" disabled={busy === r.id} onClick={() => withdraw(r)}>Withdraw</button>
                         )}
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => openRequest(r)}>Review</button>
+                      </td>
+                      <td>
+                        <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span>
+                        {r.decided_at && r.status !== 'withdrawn' && (
+                          <div className="text-xs text-muted">{people[r.decided_by] ?? ''} · {when(r.decided_at)}</div>
+                        )}
                       </td>
                     </tr>
                   );

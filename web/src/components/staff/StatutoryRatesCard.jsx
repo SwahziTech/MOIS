@@ -74,7 +74,7 @@ export default function StatutoryRatesCard() {
         ) : (
           <div className="table-container">
             <table>
-              <thead><tr><th>Rate</th><th>From</th><th>Figure</th><th>Status</th><th>Notes</th>{canSet && <th />}</tr></thead>
+              <thead><tr><th>Rate</th><th>From</th><th>Figure</th><th>Notes</th>{canSet && <th />}<th>Status</th></tr></thead>
               <tbody>
                 {ORDER.flatMap(code => rates.filter(r => r.code === code)).map(r => (
                   <tr key={r.id}>
@@ -82,8 +82,6 @@ export default function StatutoryRatesCard() {
                     <td>{tableDate(r.effective_from)}</td>
                     <td>{r.code === 'paye' ? <span className="text-sm">{bandsText(r.bands)}</span>
                       : <><strong>{Number(r.rate)}%</strong>{r.code === 'sdl' && <div className="pl-help">from {r.min_employees ?? 0} employees</div>}</>}</td>
-                    <td>{r.verified_at ? <span className="badge badge-success" title={`Confirmed ${tableDate(r.verified_at)}`}><ShieldCheck size={12} /> Confirmed</span>
-                      : <span className="badge badge-warning">To verify</span>}</td>
                     <td className="pl-help" style={{ maxWidth: 260 }}>{r.notes}</td>
                     {canSet && (
                       <td style={{ whiteSpace: 'nowrap' }}>
@@ -94,6 +92,8 @@ export default function StatutoryRatesCard() {
                           onClick={() => run(supabase.rpc('void_statutory_rate', { p_rate: r.id }))}><X size={13} /></button>
                       </td>
                     )}
+                    <td>{r.verified_at ? <span className="badge badge-success" title={`Confirmed ${tableDate(r.verified_at)}`}><ShieldCheck size={12} /> Confirmed</span>
+                      : <span className="badge badge-warning">To verify</span>}</td>
                   </tr>
                 ))}
               </tbody>

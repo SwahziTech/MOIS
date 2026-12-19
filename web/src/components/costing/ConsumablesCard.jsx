@@ -42,15 +42,15 @@ export default function ConsumablesCard({ branchId, refs }) {
         : rows.length === 0 ? <p className="text-sm text-muted">None yet — e.g. mafuta and sabuni for floor tiles.</p>
         : (
           <table className="rd-table">
-            <thead><tr><th>Material</th><th className="num">A bag</th><th>For</th><th>Status</th>{canEdit && <th aria-label="Actions" />}</tr></thead>
+            <thead><tr><th>Material</th><th className="num">A bag</th><th>For</th>{canEdit && <th aria-label="Actions" />}<th>Status</th></tr></thead>
             <tbody>
               {[...rows].sort((a, b) => name(a.material_id).localeCompare(name(b.material_id))).map(r => (
                 <tr key={r.id} className={r.status === 'active' ? '' : 'text-muted'}>
                   <td><strong>{name(r.material_id)}</strong></td>
                   <td className="num">{qtyText(Number(r.quantity_per_bag))} <span className="pl-help">{sym(r.unit_id)}</span></td>
                   <td className="text-sm">{(r.category_ids || []).map(id => cats.label(id)).join(', ') || <span className="text-warning">no category</span>}</td>
-                  <td><span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{r.status === 'active' ? 'On' : 'Off'}</span></td>
                   {canEdit && <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(r)}>Edit</button></td>}
+                  <td><span className={`badge ${r.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{r.status === 'active' ? 'On' : 'Off'}</span></td>
                 </tr>
               ))}
             </tbody>

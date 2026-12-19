@@ -136,8 +136,8 @@ export default function UsersPage() {
                   <th>User</th>
                   <th>Access</th>
                   <th>Joined</th>
-                  <th>Status</th>
                   {(canManage || canInvite) && <th aria-label="Actions" />}
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -184,11 +184,6 @@ export default function UsersPage() {
                           </div>
                         </td>
                         <td className="text-muted">{formatDate(u.created_at)}</td>
-                        <td>
-                          <span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
-                            {u.status}
-                          </span>
-                        </td>
                         {(canManage || canInvite) && (
                           <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                             {canInvite && u.username && <button type="button" className="btn btn-ghost btn-sm" onClick={() => makeReset(u)}>Reset link</button>}
@@ -197,6 +192,11 @@ export default function UsersPage() {
                             </button>}
                           </td>
                         )}
+                        <td>
+                          <span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
+                            {u.status}
+                          </span>
+                        </td>
                       </tr>
                     );
                   })

@@ -76,7 +76,7 @@ export default function Categories() {
               <thead>
                 <tr>
                   <th>Category</th><th>Layout</th><th>Default unit</th><th>Colours</th>
-                  <th>Active products</th><th>Status</th>{canWrite && <th aria-label="Actions" />}
+                  <th>Active products</th>{canWrite && <th aria-label="Actions" />}<th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -98,12 +98,12 @@ export default function Categories() {
                         .map(x => colourName[x.color_id]).filter(Boolean).join(', ') || '—'}
                     </td>
                     <td className="text-muted">{c.products?.[0]?.count ?? 0}</td>
-                    <td><span className={`badge ${c.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{c.status}</span></td>
                     {canWrite && (
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(c)}>Edit</button>
                       </td>
                     )}
+                    <td><span className={`badge ${c.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{c.status}</span></td>
                   </tr>
                 ))}
               </tbody>

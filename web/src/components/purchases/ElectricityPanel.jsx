@@ -108,7 +108,7 @@ export default function ElectricityPanel({ branchId, tabs, onOrder, onTopUp }) {
       <div className="card"><div className="table-container">
         {tab === 'topups' ? (
           <table>
-            <thead><tr><th>Asked</th><th>Meter</th><th className="num">Amount (TZS)</th><th className="num">Units</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Asked</th><th>Meter</th><th className="num">Amount (TZS)</th><th className="num">Units</th><th /><th>Status</th></tr></thead>
             <tbody>
               {data.topups.length === 0 ? <tr><td colSpan={6} className="text-muted">No top-ups yet — Request top-up when a meter runs low.</td></tr>
               : data.topups.map(q => {
@@ -120,7 +120,6 @@ export default function ElectricityPanel({ branchId, tabs, onOrder, onTopUp }) {
                     <td>{meterName(l.meter_id)}</td>
                     <td className="num">{l.amount != null ? formatAmount(Number(l.amount)) : ''}</td>
                     <td className="num">{l.quantity != null ? units(Number(l.quantity)) : ''}{tok && <div className="pl-help">got {units(Number(tok.units))}</div>}</td>
-                    <td><span className={`badge ${TOPUP[q.status]?.[1] ?? 'badge-neutral'}`}>{TOPUP[q.status]?.[0] ?? q.status}</span>{q.decision_note && <div className="pl-help">{q.decision_note}</div>}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {q.status === 'waiting' && canAt('procurement.approve', q.branch_id) && <>
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => setDeciding({ q, decision: 'approved' })}>Approve</button>{' '}
@@ -128,6 +127,7 @@ export default function ElectricityPanel({ branchId, tabs, onOrder, onTopUp }) {
                       {q.status === 'approved' && onOrder && canAt('procurement.order', q.branch_id) && <button type="button" className="btn btn-primary btn-sm" onClick={() => onOrder(q)}>Make order</button>}{' '}
                       {['approved', 'ordered'].includes(q.status) && (canAt('cash.approve', q.branch_id) || canAt('procurement.receive', q.branch_id)) && <button type="button" className={`btn ${q.status === 'ordered' ? 'btn-primary' : 'btn-ghost'} btn-sm`} onClick={() => setBuying(q)}>Bought — record token</button>}
                     </td>
+                    <td><span className={`badge ${TOPUP[q.status]?.[1] ?? 'badge-neutral'}`}>{TOPUP[q.status]?.[0] ?? q.status}</span>{q.decision_note && <div className="pl-help">{q.decision_note}</div>}</td>
                   </tr>
                 );
               })}

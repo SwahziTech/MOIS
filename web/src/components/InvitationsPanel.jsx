@@ -46,7 +46,7 @@ export default function InvitationsPanel({ roles }) {
       {rows === null ? <div className="card-body"><span className="skeleton" /></div> : error && rows.length === 0 ? <ErrorState message={error} onRetry={load} /> : (
         <div className="table-container">
           <table>
-            <thead><tr><th>Person</th><th>For</th><th>Date</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Person</th><th>For</th><th>Date</th><th aria-label="Actions" /><th>Status</th></tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={5} className="text-muted">No invitations yet.</td></tr> : rows.map(r => {
                 const st = statusOf(r);
@@ -55,10 +55,10 @@ export default function InvitationsPanel({ roles }) {
                     <td>{[r.first_name, r.last_name].filter(Boolean).join(' ') || '—'}</td>
                     <td>{r.kind === 'reset' ? 'Password reset' : roleName(r.role_id)}</td>
                     <td>{tableDate(r.created_at)}</td>
-                    <td><span className={`badge ${st.cls}`}>{st.text}</span></td>
                     <td style={{ textAlign: 'right' }}>
                       {r.status === 'waiting' && !expired(r) && <button type="button" className="btn btn-ghost btn-sm" disabled={busy === r.id} onClick={() => cancel(r.id)}>Cancel</button>}
                     </td>
+                    <td><span className={`badge ${st.cls}`}>{st.text}</span></td>
                   </tr>
                 );
               })}

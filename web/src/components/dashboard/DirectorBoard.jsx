@@ -401,7 +401,7 @@ function PurchasesReport({ data, inBranch, full, currency, canPay, period, bar, 
       <div className="card"><div className="table-container">
         <table>
           <thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th className="num">Qty</th><th className="num">Price (TZS)</th><th className="num">Amount (TZS)</th>
-            <th className="num">Paid (TZS)</th><th className="num">To pay (TZS)</th><th>Status</th><th aria-label="Pay" /></tr></thead>
+            <th className="num">Paid (TZS)</th><th className="num">To pay (TZS)</th><th aria-label="Pay" /><th>Status</th></tr></thead>
           <tbody>
             {rows.length === 0 ? <tr><td colSpan={10} className="text-muted">No purchases in this period.</td></tr>
             : rows.flatMap(x => (x.items.length ? x.items : [{ name: '—', unit: '', qty: 0, price: 0, amount: x.total }]).map((i, k) => {
@@ -417,8 +417,8 @@ function PurchasesReport({ data, inBranch, full, currency, canPay, period, bar, 
                   <td className="num">{fmt(i.amount)}</td>
                   <td className="num">{k === 0 ? fmt(x.paid) : ''}</td>
                   <td className="num">{k === 0 ? <strong className={x.toPay > 0.004 ? 'text-warning' : ''}>{fmt(x.toPay)}</strong> : ''}</td>
-                  <td>{k === 0 && <span className={`badge ${badge}`}>{label}</span>}</td>
                   <td style={{ textAlign: 'right' }}>{k === 0 && canPay && x.toPay > 0.004 && <button type="button" className="btn btn-primary btn-sm" onClick={() => openPay(x)}>Pay</button>}</td>
+                  <td>{k === 0 && <span className={`badge ${badge}`}>{label}</span>}</td>
                 </tr>
               );
             }))}

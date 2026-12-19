@@ -304,7 +304,7 @@ export default function Materials() {
           <div className="table-container">
             {tab === 'categories' && (
               <table>
-                <thead><tr><th>Category</th><th>Order</th><th>Materials</th><th>Status</th>{canWriteMaterials && <th aria-label="Actions" />}</tr></thead>
+                <thead><tr><th>Category</th><th>Order</th><th>Materials</th>{canWriteMaterials && <th aria-label="Actions" />}<th>Status</th></tr></thead>
                 <tbody>
                   {loading ? <SkeletonRow cols={5} /> : categories.length === 0 ? (
                     <tr><td colSpan={5}><EmptyState icon={Layers} title="No material categories yet" description="Group materials, e.g. aggregates or pigments." /></td></tr>
@@ -313,8 +313,8 @@ export default function Materials() {
                       <td style={{ fontWeight: 500 }}>{c.name}{c.used_in_recipes === false && <span className="badge badge-neutral" style={{ marginLeft: 6 }}>Not in recipes</span>}</td>
                       <td className="text-muted">{c.display_order}</td>
                       <td className="text-muted">{inViewMaterials.filter(m => m.category_id === c.id && m.status === 'active').length}</td>
-                      <td><span className={`badge ${c.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{c.status}</span></td>
                       {canWriteMaterials && <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ kind: 'category', row: c })}>Edit</button></td>}
+                      <td><span className={`badge ${c.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{c.status}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -323,7 +323,7 @@ export default function Materials() {
 
             {tab === 'units' && (
               <table>
-                <thead><tr><th>Symbol</th><th>Name</th><th>Notes</th><th title="Units are shared by every branch">In use (all branches)</th><th>Status</th>{canWriteUnits && <th aria-label="Actions" />}</tr></thead>
+                <thead><tr><th>Symbol</th><th>Name</th><th>Notes</th><th title="Units are shared by every branch">In use (all branches)</th>{canWriteUnits && <th aria-label="Actions" />}<th>Status</th></tr></thead>
                 <tbody>
                   {loading ? <SkeletonRow cols={6} /> : units.map(u => (
                     <tr key={u.id}>
@@ -331,8 +331,8 @@ export default function Materials() {
                       <td>{u.name}</td>
                       <td className="text-xs text-muted">{u.notes || '—'}</td>
                       <td className="text-muted">{unitUse[u.id] ? `${unitUse[u.id]}×` : '—'}</td>
-                      <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{u.status}</span></td>
                       {canWriteUnits && <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ kind: 'unit', row: u })}>Edit</button></td>}
+                      <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>{u.status}</span></td>
                     </tr>
                   ))}
                 </tbody>

@@ -210,7 +210,7 @@ export default function Production() {
               <thead><tr>
                 {current === 'curing' && <th aria-label="Select" style={{ width: 32 }} />}
                 <th>Date</th><th>Product</th><th style={{ textAlign: 'right' }}>Bags</th><th style={{ textAlign: 'right' }}>Pieces</th>
-                <th>Yield check</th><th>{current === 'done' ? 'Released' : 'Curing until'}</th><th>Status</th><th aria-label="Actions" />
+                <th>Yield check</th><th>{current === 'done' ? 'Released' : 'Curing until'}</th><th aria-label="Actions" /><th>Status</th>
               </tr></thead>
               <tbody>
                 {loading ? <SkeletonRow cols={current === 'curing' ? 9 : 8} /> : shown.length === 0 ? (
@@ -247,13 +247,6 @@ export default function Production() {
                           ? <div className="text-xs" style={{ color: 'var(--color-success)' }}>Ready to release</div>
                           : minCuring != null && <div className="text-xs text-muted">ready {readyOn(b)}</div>}</>
                       )}</td>
-                      <td>
-                        <span className={`badge ${b.status === 'curing' ? 'badge-accent' : b.status === 'released' ? 'badge-success' : 'badge-neutral'}`}>
-                          {b.status === 'curing' ? 'Curing' : b.status === 'released' ? 'Released' : 'Void'}
-                        </span>
-                        {!b.materials_movement_id && b.status !== 'void' && b.materials?.length > 0 && <div className="text-xs text-muted">Materials not issued yet</div>}
-                        {b.status === 'void' && <div className="text-xs text-muted">{b.void_reason}</div>}
-                      </td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         {!b.materials_movement_id && b.status !== 'void' && b.materials?.length > 0 && canIssue(b) && (
                           <button type="button" className={`btn btn-outline btn-sm${busyId === b.id ? ' btn-loading' : ''}`} disabled={busyId === b.id} onClick={() => issue(b)}>Issue materials</button>
@@ -264,6 +257,13 @@ export default function Production() {
                         {b.status === 'curing' && canManage('inventory.adjust') && (
                           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVoiding(b)}>Void…</button>
                         )}
+                      </td>
+                      <td>
+                        <span className={`badge ${b.status === 'curing' ? 'badge-accent' : b.status === 'released' ? 'badge-success' : 'badge-neutral'}`}>
+                          {b.status === 'curing' ? 'Curing' : b.status === 'released' ? 'Released' : 'Void'}
+                        </span>
+                        {!b.materials_movement_id && b.status !== 'void' && b.materials?.length > 0 && <div className="text-xs text-muted">Materials not issued yet</div>}
+                        {b.status === 'void' && <div className="text-xs text-muted">{b.void_reason}</div>}
                       </td>
                     </tr>
                   );

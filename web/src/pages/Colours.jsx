@@ -53,7 +53,7 @@ export default function Colours() {
           <div className="table-container">
             <table className="pc">
               <thead>
-                <tr><th>Colour</th><th>Order</th><th>Used by</th><th>Status</th>{canWrite && <th aria-label="Actions" />}</tr>
+                <tr><th>Colour</th><th>Order</th><th>Used by</th>{canWrite && <th aria-label="Actions" />}<th>Status</th></tr>
               </thead>
               <tbody>
                 {loading ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} cols={canWrite ? 5 : 4} />)
@@ -66,12 +66,12 @@ export default function Colours() {
                     <td style={{ fontWeight: 500 }}>{c.name}</td>
                     <td className="text-muted">{c.display_order}</td>
                     <td className="text-muted">{c.categories?.[0]?.count ?? 0} categor{(c.categories?.[0]?.count ?? 0) === 1 ? 'y' : 'ies'}</td>
-                    <td><span className={`badge ${c.is_active ? 'badge-success' : 'badge-neutral'}`}>{c.is_active ? 'active' : 'inactive'}</span></td>
                     {canWrite && (
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(c)}>Edit</button>
                       </td>
                     )}
+                    <td><span className={`badge ${c.is_active ? 'badge-success' : 'badge-neutral'}`}>{c.is_active ? 'active' : 'inactive'}</span></td>
                   </tr>
                 ))}
               </tbody>

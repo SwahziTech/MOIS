@@ -284,7 +284,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
           <div><PeriodSelect period={period} today={today} extra={[['all', 'All time']]} range={[cp.from, cp.to]} note={cpNote} /></div>
           <div className="card"><div className="table-container">
             <table className="pc">
-              <thead><tr><th title="The report date (a Saturday); its cash is for that week, Saturday to Saturday">Date</th><th>Status</th><th className="num">Asked (TZS)</th><th className="num">Sent (TZS)</th><th className="num">Spent (TZS)</th><th className="num">Balance (TZS)</th><th aria-label="Actions" style={{ width: 120 }} /></tr></thead>
+              <thead><tr><th title="The report date (a Saturday); its cash is for that week, Saturday to Saturday">Date</th><th className="num">Asked (TZS)</th><th className="num">Sent (TZS)</th><th className="num">Spent (TZS)</th><th className="num">Balance (TZS)</th><th aria-label="Actions" style={{ width: 120 }} /><th>Status</th></tr></thead>
               <tbody>
                 {shownWeeks.length === 0 ? <tr><td colSpan={7} className="text-muted">{here.length ? 'No weekly request in this period.' : <>No requests yet.</>}</td></tr>
                 : shownWeeks.map(row => {
@@ -292,19 +292,18 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                     // the week before MOIS, from the first report's imported sheet
                     <tr key={row.key} className="clickable-row" onClick={() => setOpen(row.sheetOf)} title={`From the imported sheet of the report dated ${dateText(row.sheetOf.week_ending)}`}>
                       <td>{tableDate(row.start)}<div className="pl-help">from the sheet</div></td>
-                      <td><span className="badge badge-neutral">Before MOIS</span></td>
                       <td className="num" />
                       <td className="num">{fig(row.sent)}</td>
                       <td className="num">{fig(row.spent)}</td>
                       <td className="num"><strong>{row.closing != null ? formatAmount(row.closing) : ''}</strong></td>
                       <td />
+                      <td><span className="badge badge-neutral">Before MOIS</span></td>
                     </tr>
                   );
                   const r = row.r;
                   return (
                     <tr key={r.id} className="clickable-row" onClick={() => setOpen(r)}>
                       <td>{tableDate(r.week_ending)}{r.source === 'excel' && <div className="pl-help">from Excel</div>}</td>
-                      <td><span className={`badge ${badgeOf(r)[1]}`}>{badgeOf(r)[0]}</span><CashProgress request={r} /></td>
                       <td className="num">{formatAmount(asked(r))}</td>
                       <td className="num">{r.status === 'paid' ? fig(row.sent) : ''}</td>
                       <td className="num">{row.closing != null ? fig(row.spent) : ''}</td>
@@ -319,6 +318,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                           {canDelete(r) && <button type="button" className="btn btn-ghost btn-sm" title="Delete this cancelled request" aria-label="Delete" onClick={() => setAskDel(r.id)}><Trash2 size={14} /></button>}
                         </>}
                       </td>
+                      <td><span className={`badge ${badgeOf(r)[1]}`}>{badgeOf(r)[0]}</span><CashProgress request={r} /></td>
                     </tr>
                   );
                 })}
