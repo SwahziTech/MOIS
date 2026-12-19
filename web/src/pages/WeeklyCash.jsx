@@ -76,6 +76,9 @@ function sheetSums(rows) {
   return { opening: num(rs[0].cash_in), sent: num(rs[1].cash_in) ?? 0, spent: rs[rs.length - 2].cash_out, closing: rs[rs.length - 1].cash_in };
 }
 const STATUS = { draft: ['Draft', 'badge-neutral'], submitted: ['Submitted', 'badge-warning'], with_directors: ['Posted', 'badge-warning'], approved: ['Approved', 'badge-info'], rejected: ['Turned down', 'badge-error'], paid: ['Paid', 'badge-success'], cancelled: ['Cancelled', 'badge-neutral'] };
+// the amount asked shows how far it is, before the Status column (2026-12-19, the user): orange = still moving,
+// blue = approved, plain = paid (complete); grey = turned down or cancelled
+const ASKED_TONE = { draft: 'ask-moving', submitted: 'ask-moving', with_directors: 'ask-moving', approved: 'ask-approved', rejected: 'text-muted', cancelled: 'text-muted' };
 // a draft that was already submitted or posted came back to be changed (169)
 const badgeOf = r => (r?.status === 'draft' && (r.submitted_at || r.sent_at) ? ['To change', 'badge-warning'] : STATUS[r?.status ?? 'draft']);
 const asked = r => (r.lines || []).reduce((t, l) => t + Number(l.amount), 0);
@@ -304,7 +307,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                   return (
                     <tr key={r.id} className="clickable-row" onClick={() => setOpen(r)}>
                       <td>{tableDate(r.week_ending)}{r.source === 'excel' && <div className="pl-help">from Excel</div>}</td>
-                      <td className="num">{formatAmount(asked(r))}</td>
+                      <td className="num"><span className={ASKED_TONE[r.status]} title={badgeOf(r)[0]}>{formatAmount(asked(r))}</span></td>
                       <td className="num">{r.status === 'paid' ? fig(row.sent) : ''}</td>
                       <td className="num">{row.closing != null ? fig(row.spent) : ''}</td>
                       <td className="num"><strong>{row.closing != null ? formatAmount(row.closing) : ''}</strong></td>
