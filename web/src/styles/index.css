@@ -3520,3 +3520,9 @@ td.ra-col > * { vertical-align: middle; }
 td.ra-col > * + * { margin-left: 4px; }
 .ra-icon { position: relative; }
 .ra-icon:hover::after, .ra-icon:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20; padding: 3px 8px; border-radius: 6px; background: #14120f; color: #fff; border: 1px solid rgba(255,255,255,.18); font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.ra-menu { position: relative; display: inline-block; }
+.ra-menu.is-open .ra-icon::after { content: none; }
+.ra-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 140px; padding: 4px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.3); text-align: left; }
+.ra-list button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap; cursor: pointer; }
+.ra-list button:hover { background: var(--bg-hover, rgba(127,127,127,.12)); }
+.ra-list .is-danger { color: var(--color-error); }

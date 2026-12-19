@@ -65,6 +65,7 @@ export default function Sales() {
   const [pipe, setPipe] = useState('order');      // the Invoices page's tab
   const [view, setView] = useUrlTab('book');      // book | list | deliveries | overview (the book first — 2026-10-26); list = the sidebar's Invoices
   const [accounts, setAccounts] = useState([]);   // receiving accounts (067)
+  const [slipFor, setSlipFor] = useState(null);   // { sale, payment }: a slip opened from a delivery row
   const [proofs, setProofs] = useState({});       // payment id → its proof (105)
   const [showSettings, setShowSettings] = useState(false);
   // sales typed from an uploaded sales book (Daily report › Upload a report, 2026-11-03): each opens
@@ -193,7 +194,8 @@ export default function Sales() {
             refs={refs} accounts={accounts.filter(a => inBranch(a.branch_id))} money={money} currency={organization?.currency_code} today={today} buyerOf={buyerOf} proofs={proofs} onOpen={id => setViewing(id)}
             canProof={id => canAt('sales.create', id, null)} organizationId={organization?.id} onChanged={load} />}
           {view === 'receipts' && <PaymentProofsList branchId={branchId} inBranch={inBranch} directorView={!canSell && canAt('sales.confirm_payments', branchId, null)} />}
-          {view === 'deliveries' && <DeliveriesPanel branchId={branchId} inBranch={inBranch} canAct={!!canSell} today={today} search={search} viewing={viewing} onOpen={id => setViewing(id)} />}
+          {view === 'deliveries' && <DeliveriesPanel branchId={branchId} inBranch={inBranch} canAct={!!canSell} today={today} search={search} viewing={viewing} onOpen={id => setViewing(id)}
+            sales={sales} proofs={proofs} onSlip={(sale, payment) => setSlipFor({ sale, payment })} />}
           {view === 'overview' && sales && refs && <SalesOverview sales={(sales || []).filter(x => inBranch(x.branch_id))} refs={refs} customers={customers} money={money} currency={organization?.currency_code} today={today} buyerOf={buyerOf} />}
           {view === 'list' && <>
           <ListToolbar id="sales-search" search={search} onSearch={setSearch} placeholder="Search number, customer, phone or EFD receipt…" />
@@ -251,6 +253,10 @@ export default function Sales() {
         <SaleView sale={open} production={prod[open.id] || []} proofs={proofs} accounts={accounts.filter(a => a.branch_id === open.branch_id)} refs={refs} buyer={buyerOf(open)} customer={customers.find(c => c.id === open.customer_id)} money={money} today={today} canAt={canAt}
           onEdit={() => setEditing(open)} onClose={() => setViewing(null)} onChanged={load} />
       )}
+      {slipFor && <ReviewModal payment={slipFor.payment} sale={slipFor.sale} proof={proofs[slipFor.payment.id]} buyer={buyerOf(slipFor.sale)} money={money}
+        account={accounts.find(a => a.id === slipFor.payment.account_id)?.name ?? METHODS[slipFor.payment.method]}
+        canReview={proofs[slipFor.payment.id]?.status !== 'confirmed' && canAt('sales.confirm_payments', slipFor.sale.branch_id, null)}
+        onClose={() => setSlipFor(null)} onSaved={() => { setSlipFor(null); load(); }} />}
       {showSettings && <SalesSettings onClose={() => { setShowSettings(false); load(); }} />}
     </PageShell>
   );

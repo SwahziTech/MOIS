@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Camera, Printer, Truck } from 'lucide-react';
+import { Camera, FileCheck, MoreHorizontal, Printer, Receipt, Truck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { files } from '../../lib/files';
 import { shrinkImage } from '../../lib/shrinkImage';
@@ -8,10 +8,11 @@ import ProofPreview from '../ProofPreview';
 import { dbErrorMessage } from '../../lib/masterData';
 import EmptyState from '../EmptyState';
 import Modal from '../Modal';
-import { tableDate, tableDateTime } from '../../lib/format';
+import { formatAmount, tableDate, tableDateTime } from '../../lib/format';
 import { qtyText } from '../../lib/inventory';
 import { isPhoneDevice } from '../../lib/device';
 import IconAction from '../IconAction';
+import IconMenu from '../IconMenu';
 
 const STATUS = { on_the_way: 'On the way', delivered: 'Delivered' };
 const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -22,7 +23,7 @@ const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
  * its driver and vehicle and is confirmed delivered with proof — who received
  * the goods, when, a note. A collection is delivered on the spot.
  */
-export default function DeliveriesPanel({ branchId, inBranch, canAct, today, search, viewing = null, onOpen }) {
+export default function DeliveriesPanel({ branchId, inBranch, canAct, today, search, viewing = null, onOpen, sales, proofs = {}, onSlip }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   // two lists (2026-11-11, the user): Collected — the goods have left the store (a delivery not yet confirmed
@@ -49,6 +50,19 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
     name: x.line?.product ? `${x.line.product.canonical_name}${x.line.color?.name ? ` ${x.line.color.name}` : ''}` : x.line?.item_name ?? '',
     qty: Number(x.quantity), unit: (x.line?.product?.unit?.symbol ?? '').toUpperCase() === 'SQM' ? 'm²' : 'pcs' }));
   const stateOf = r => (r.kind === 'delivery' && (r.status ?? 'delivered') === 'delivered' ? 'delivered' : 'collected');
+  // the sale's payments, newest first: their slips and receipts are on the row too
+  const saleById = useMemo(() => Object.fromEntries((sales || []).map(s => [s.id, s])), [sales]);
+  const printDoc = (id, rest) => window.open(`/print/sale/${id}?doc=${rest}`, '_blank', 'noopener');
+  function moneyActs(r) {
+    const sale = saleById[r.sale.id];
+    const pays = [...(sale?.payments || [])].sort((a, b) => b.paid_on.localeCompare(a.paid_on) || b.created_at.localeCompare(a.created_at));
+    const name = (word, p, all) => (all.length > 1 ? `${word} ${tableDate(p.paid_on)} · ${formatAmount(Number(p.amount))}` : word);
+    const withSlip = pays.filter(p => proofs[p.id]);
+    return {
+      slips: withSlip.map(p => ({ key: p.id, label: name('Slip', p, withSlip), run: () => onSlip?.(sale, p) })),
+      receipts: pays.map(p => ({ key: p.id, label: name('Receipt', p, pays), run: () => printDoc(sale.id, `receipt&payment=${p.id}`) })),
+    };
+  }
   const q = (search || '').trim().toLowerCase();
   const shown = here.filter(r => (filter === 'all' || stateOf(r) === filter)
     && (!q || `${who(r)} ${r.sale.site ?? ''} ${r.driver ?? ''} ${r.vehicle ?? ''} ${r.sale.sale_no} DN-${r.delivery_no}`.toLowerCase().includes(q)));
@@ -110,7 +124,16 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
                   {!phone && <td className="ra-col" title="" onClick={e => e.stopPropagation()}>
                     {canAct && r.status === 'on_the_way' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirming(r)}>Delivered</button>}
                     {r.pod_file_path && <PodPhoto row={r} />}
-                    <IconAction label="Print" icon={Printer} onClick={() => window.open(`/print/sale/${r.sale.id}?doc=delivery&delivery=${r.id}`, '_blank', 'noopener')} />
+                    {(() => {
+                      const { slips, receipts } = moneyActs(r);
+                      const full = r.pod_file_path || (canAct && r.status === 'on_the_way');   // three at most: the receipt goes under More
+                      return <>
+                        <IconMenu label="Slip" icon={FileCheck} items={slips} direct />
+                        {!full && <IconMenu label="Receipt" icon={Receipt} items={receipts} direct />}
+                        <IconAction label="Note" icon={Printer} onClick={() => printDoc(r.sale.id, `delivery&delivery=${r.id}`)} />
+                        {full && <IconMenu label="More" icon={MoreHorizontal} items={receipts} />}
+                      </>;
+                    })()}
                   </td>}
                 </tr>
               )),
