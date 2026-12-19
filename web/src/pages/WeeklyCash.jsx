@@ -1,7 +1,7 @@
 import SheetGrid from '../components/SheetGrid';
 import { sheetWidths } from '../lib/weeklyCashDoc';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Wallet, Plus, Upload, Download, Copy, Pencil, Lock, Save, Undo2, RotateCcw, Trash2, Maximize2 } from 'lucide-react';
+import { Wallet, Plus, Upload, Download, Copy, Pencil, Lock, Save, Undo2, RotateCcw, Trash2, Maximize2, FileCheck, MoreHorizontal, Printer } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useBranch } from '../hooks/useBranch';
@@ -14,7 +14,10 @@ import { guessCategory, fillCategories } from '../lib/expenseGuess';
 import WeeklyCashDocDialog from '../components/finance/WeeklyCashDocDialog';
 import WeeklyCashViewer from '../components/finance/WeeklyCashViewer';
 import CashProgress from '../components/finance/CashProgress';
-import { PayModal } from '../components/dashboard/DirectorPayments';
+import IconAction from '../components/IconAction';
+import IconMenu from '../components/IconMenu';
+import { isPhoneDevice } from '../lib/device';
+import { PayModal, ProofView } from '../components/dashboard/DirectorPayments';
 import { useSearchParams } from 'react-router-dom';
 import { saveWeeklyCash } from '../components/purchases/PaidFrom';
 import PageShell from '../components/PageShell';
@@ -133,7 +136,10 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
     const ids = [...new Set((rq.data || []).flatMap(r => [r.submitted_by, r.sent_by, r.decided_by, r.paid_by]).filter(Boolean))];
     const ppl = ids.length ? (await supabase.from('profiles').select('id, first_name, last_name').in('id', ids)).data || [] : [];
     const people = Object.fromEntries(ppl.map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(' ')]));
-    setData({ people, requests: rq.data || [], expenses: ex.data || [], payments: pp.data || [], cats: cats.data || [], refs, tx });
+    // the directors' proofs of payment (slip or SMS), for the Slip on the row
+    const reqIds = (rq.data || []).filter(r => r.status === 'paid').map(r => r.id);
+    const slips = reqIds.length ? (await supabase.from('director_payments').select('*').eq('kind', 'weekly_cash').in('ref_id', reqIds)).data || [] : [];
+    setData({ slips, people, requests: rq.data || [], expenses: ex.data || [], payments: pp.data || [], cats: cats.data || [], refs, tx });
   }
   useEffect(() => { setData(null); load(); }, [branchId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (embed) return; const b = params.get('branch'); if (b && b !== branchId) setBranchId(b); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -264,6 +270,49 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
     setActionError(''); await load();
   }
   const [actionError, setActionError] = useState('');
+  // computer: the row's actions (2026-12-19, the user) — the next step in one word, then icons; a step opens
+  // the request with its figures and is confirmed there. The phone keeps its own list.
+  const phone = isPhoneDevice();
+  const [askCancel, setAskCancel] = useState(null);   // request id waiting for "Cancel it?"
+  const [doc, setDoc] = useState(null);               // a request's page: { r, mode: 'view' | 'print' }
+  const [payFor, setPayFor] = useState(null);
+  const [slip, setSlip] = useState(null);
+  async function cancelRow(r) {
+    setRowBusy(r.id);
+    const { error: err } = await supabase.rpc('cash_request_step', { p_id: r.id, p_step: 'cancel', p: {} });
+    setRowBusy(''); setAskCancel(null);
+    if (err) { setActionError(dbErrorMessage(err)); return; }
+    window.dispatchEvent(new Event('mois:approvals-changed'));
+    setActionError(''); await load();
+  }
+  function nextStep(r) {
+    const poster = canAt('cash.branch_approve', branchId);
+    if (r.status === 'draft' && (canPrepare || poster)) return [poster ? 'Post' : 'Submit', () => setOpen(r)];
+    if (r.status === 'submitted' && poster) return ['Post', () => setOpen(r)];
+    if (r.status === 'with_directors' && canAt('cash.approve', branchId)) return ['Approve', () => setDoc({ r, mode: 'view' })];
+    if (r.status === 'approved' && canAt('finance.pay', branchId, null)) return ['Pay', () => setPayFor(r)];
+    return null;
+  }
+  function rowActs(r) {
+    const sure = (q, yes, no) => (
+      <span className="ra-sure"><span className="text-sm">{q}</span>
+        <button type="button" className="btn btn-ghost btn-sm text-error" disabled={rowBusy === r.id} onClick={yes}>Yes</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={no}>No</button></span>);
+    if (askDel === r.id) return sure('Delete?', () => rowAction('delete_cash_request', r), () => setAskDel(null));
+    if (askCancel === r.id) return sure('Cancel it?', () => cancelRow(r), () => setAskCancel(null));
+    const next = nextStep(r);
+    const slips = (data.slips || []).filter(x => x.ref_id === r.id);
+    return <>
+      {next && <button type="button" className="btn btn-primary btn-sm" onClick={next[1]}>{next[0]}</button>}
+      {canPrepare && r.status === 'cancelled' && <IconAction label="Reuse" icon={RotateCcw} onClick={() => rowAction('reopen_cash_request', r)} />}
+      <IconMenu label="Slip" icon={FileCheck} direct items={slips.map(x => ({ key: x.id, label: `Slip ${tableDate(x.paid_on)} · ${formatAmount(Number(x.amount))}`, run: () => setSlip(x) }))} />
+      <IconAction label="Print" icon={Printer} onClick={() => setDoc({ r, mode: 'print' })} />
+      <IconMenu label="More" icon={MoreHorizontal} items={[
+        canPrepare && ['draft', 'submitted', 'with_directors'].includes(r.status) && { key: 'cancel', label: 'Cancel', danger: true, run: () => setAskCancel(r.id) },
+        canDelete(r) && { key: 'delete', label: 'Delete', danger: true, run: () => setAskDel(r.id) },
+      ].filter(Boolean)} />
+    </>;
+  }
 
   if (embed) {
     const r = data?.requests.find(x => x.id === embed.id);
@@ -287,7 +336,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
           <div><PeriodSelect period={period} today={today} extra={[['all', 'All time']]} range={[cp.from, cp.to]} note={cpNote} /></div>
           <div className="card"><div className="table-container">
             <table className="pc">
-              <thead><tr><th title="The report date (a Saturday); its cash is for that week, Saturday to Saturday">Date</th><th className="num">Asked (TZS)</th><th className="num">Sent (TZS)</th><th className="num">Spent (TZS)</th><th className="num">Balance (TZS)</th><th aria-label="Actions" style={{ width: 120 }} /><th>Status</th></tr></thead>
+              <thead><tr><th title="The report date (a Saturday); its cash is for that week, Saturday to Saturday">Date</th><th className="num">Asked (TZS)</th><th className="num">Sent (TZS)</th><th className="num">Spent (TZS)</th><th className="num">Balance (TZS)</th>{phone ? <><th aria-label="Actions" style={{ width: 120 }} /><th>Status</th></> : <><th>Status</th><th className="ra-col">Action</th></>}</tr></thead>
               <tbody>
                 {shownWeeks.length === 0 ? <tr><td colSpan={7} className="text-muted">{here.length ? 'No weekly request in this period.' : <>No requests yet.</>}</td></tr>
                 : shownWeeks.map(row => {
@@ -299,8 +348,9 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                       <td className="num">{fig(row.sent)}</td>
                       <td className="num">{fig(row.spent)}</td>
                       <td className="num"><strong>{row.closing != null ? formatAmount(row.closing) : ''}</strong></td>
-                      <td />
+                      {phone && <td />}
                       <td><span className="badge badge-neutral">Before MOIS</span></td>
+                      {!phone && <td className="ra-col" />}
                     </tr>
                   );
                   const r = row.r;
@@ -311,7 +361,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                       <td className="num">{r.status === 'paid' ? fig(row.sent) : ''}</td>
                       <td className="num">{row.closing != null ? fig(row.spent) : ''}</td>
                       <td className="num"><strong>{row.closing != null ? formatAmount(row.closing) : ''}</strong></td>
-                      <td className="wc-row-act" onClick={e => e.stopPropagation()}>
+                      {phone && <td className="wc-row-act" onClick={e => e.stopPropagation()}>
                         {askDel === r.id ? <span className="flex items-center gap-8">
                           <span className="text-sm">Delete?</span>
                           <button type="button" className="btn btn-ghost btn-sm text-error" disabled={rowBusy === r.id} onClick={() => rowAction('delete_cash_request', r)}>Yes</button>
@@ -320,8 +370,9 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                           {canPrepare && r.status === 'cancelled' && <button type="button" className="btn btn-ghost btn-sm" disabled={rowBusy === r.id} title="Use again — back to draft" aria-label="Use again" onClick={() => rowAction('reopen_cash_request', r)}><RotateCcw size={14} /></button>}
                           {canDelete(r) && <button type="button" className="btn btn-ghost btn-sm" title="Delete this cancelled request" aria-label="Delete" onClick={() => setAskDel(r.id)}><Trash2 size={14} /></button>}
                         </>}
-                      </td>
+                      </td>}
                       <td><span className={`badge ${badgeOf(r)[1]}`}>{badgeOf(r)[0]}</span><CashProgress request={r} /></td>
+                      {!phone && <td className="ra-col" onClick={e => e.stopPropagation()}>{rowActs(r)}</td>}
                     </tr>
                   );
                 })}
@@ -332,13 +383,17 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
           <p className="pl-help" style={{ marginTop: 8 }} title={"A week runs Saturday to Saturday, as on the branch sheet. Spent = what was paid from the weekly cash that week (expenses and payments to suppliers). Balance = brought forward + cash sent − spent, carried into the next week."}>Balance = brought forward + sent − spent.</p>
         </>
       )}
+      {doc && <RequestModal key={`doc-${doc.r.id}`} viewOnly startView={doc.mode === 'view'} startDoc={doc.mode === 'print' ? 'export' : null} request={doc.r} newWeek={newWeek} branchId={branchId} branchName={branchName} data={data} weekOf={weekOf} spentIn={spentIn} today={today} money={money}
+        organization={organization} onRefresh={load} onClose={() => setDoc(null)} onSaved={async () => { setDoc(null); window.dispatchEvent(new Event('mois:approvals-changed')); await load(); }} />}
+      {payFor && <PayModal preset={{ kind: 'weekly_cash', branch: payFor.branch_id, ref: payFor.id }} onClose={() => setPayFor(null)} onSaved={async () => { setPayFor(null); window.dispatchEvent(new Event('mois:approvals-changed')); await load(); }} />}
+      {slip && <ProofView row={slip} onClose={() => setSlip(null)} />}
       {open && <RequestModal key={open.id ?? 'new'} startView={!!open.__view} request={open.new ? null : open} newWeek={newWeek} branchId={branchId} branchName={branchName} data={data} weekOf={weekOf} spentIn={spentIn} today={today} money={money}
         organization={organization} onRefresh={load} onClose={() => setOpen(null)} onSaved={async () => { setOpen(null); await load(); }} />}
     </PageShell>
   );
 }
 
-function RequestModal({ viewOnly = false, startView = false, request, newWeek, branchId, branchName, data, weekOf, spentIn = () => [], today, money, organization, onRefresh, onClose, onSaved }) {
+function RequestModal({ viewOnly = false, startView = false, startDoc = null, request, newWeek, branchId, branchName, data, weekOf, spentIn = () => [], today, money, organization, onRefresh, onClose, onSaved }) {
   const { canAt } = useAuth();
   const isNew = !request;
   const poster = canAt('cash.branch_approve', branchId);   // the branch manager posts; the secretary submits
@@ -397,7 +452,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [docMode, setDocMode] = useState(null);   // 'export' | 'review'
+  const [docMode, setDocMode] = useState(startDoc);   // 'export' | 'review'
   const [viewing, setViewing] = useState(startView);   // the report full screen (2026-11-16)
   const [savedId, setSavedId] = useState(null);   // a new request saved without closing the window
   const [payTouched, setPayTouched] = useState(false);   // bank details typed here win over the imported sheet's
@@ -761,7 +816,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
     )}
     {docMode && (
       <WeeklyCashDocDialog doc={docModel()} mode={docMode} note={docMode === 'review' ? postNote() : null} defaultFormat={docMode === 'review' || !editable ? 'pdf' : 'excel'} busy={busy}
-        confirmLabel={primaryLabel} onClose={() => setDocMode(null)}
+        confirmLabel={primaryLabel} onClose={() => (viewOnly ? onClose() : setDocMode(null))}
         onConfirm={async () => { await save({ send: true }); setDocMode(null); }} />
     )}
     {!viewOnly && <Modal title="WEEKLY CASH REPORT" onClose={onClose} size="xl"

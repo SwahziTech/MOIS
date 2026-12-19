@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StepBar } from '../components/PeriodBar';
 import { useRangePeriod } from '../lib/rangePeriod';
-import { Download, Printer } from 'lucide-react';
+import { Download, FileText, Printer } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useBranch } from '../hooks/useBranch';
@@ -14,6 +14,8 @@ import { useUrlTab } from '../lib/urlTab';
 import PageShell from '../components/PageShell';
 import { PageTabs } from '../components/ListControls';
 import ErrorState from '../components/ErrorState';
+import IconAction from '../components/IconAction';
+import { isPhoneDevice } from '../lib/device';
 import ProfitBy from '../components/statements/ProfitBy';
 
 const amt = v => formatAmount(Math.round(Number(v || 0)));
@@ -262,6 +264,11 @@ function Parties({ today, money, inBranch, branchId }) {
   if (!d) return <div className="card"><span className="skeleton" /></div>;
   const tot = (rows, f) => rows.reduce((t, x) => t + f(x), 0);
   const yearStart = `${today.slice(0, 4)}-01-01`;
+  // computer: a click on the row opens the statement; Action at the far right (2026-12-19, the user)
+  const phone = isPhoneDevice();
+  const customerDoc = b => `/print/statement/${b.customer.id}?from=${yearStart}&to=${today}`;
+  const supplierDoc = s => `/print/supplier-statement/${s.id}?from=${yearStart}&to=${today}`;
+  const opens = url => (phone ? {} : { className: 'clickable-row', title: 'Open the statement', onClick: () => openDoc(url) });
   return (
     <>
       <div className="mm-stats">
@@ -273,14 +280,15 @@ function Parties({ today, money, inBranch, branchId }) {
       <div className="card"><div className="table-container">
         {view === 'customers' ? (
           <table>
-            <thead><tr><th>Customer</th>{AGE_BUCKETS.map(([, , l]) => <th key={l} className="num">{l} (TZS)</th>)}<th className="num">Owes (TZS)</th><th>Owed since</th><th aria-label="Statement" /></tr></thead>
+            <thead><tr><th>Customer</th>{AGE_BUCKETS.map(([, , l]) => <th key={l} className="num">{l} (TZS)</th>)}<th className="num">Owes (TZS)</th><th>Owed since</th>{phone ? <th aria-label="Statement" /> : <th className="ra-col">Action</th>}</tr></thead>
             <tbody>
               {owing.length === 0 ? <tr><td colSpan={8} className="text-muted">Nobody owes anything.</td></tr> : owing.map(b => (
-                <tr key={b.key}>
+                <tr key={b.key} {...(b.customer ? opens(customerDoc(b)) : {})}>
                   <td>{b.name}{!b.customer && <span className="text-muted text-xs"> · walk-in</span>}</td>
                   {b.buckets.map((v, i) => <td key={i} className="num">{v ? amt(v) : ''}</td>)}
                   <td className="num"><strong>{amt(b.owed)}</strong></td><td>{b.oldest}</td>
-                  <td style={{ textAlign: 'right' }}>{b.customer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(`/print/statement/${b.customer.id}?from=${yearStart}&to=${today}`)}><Printer size={13} /> Statement</button>}</td>
+                  {phone ? <td style={{ textAlign: 'right' }}>{b.customer && <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(customerDoc(b))}><Printer size={13} /> Statement</button>}</td>
+                    : <td className="ra-col" onClick={e => e.stopPropagation()}>{b.customer && <IconAction label="Statement" icon={FileText} onClick={() => openDoc(customerDoc(b))} />}</td>}
                 </tr>
               ))}
             </tbody>
@@ -288,13 +296,14 @@ function Parties({ today, money, inBranch, branchId }) {
           </table>
         ) : (
           <table>
-            <thead><tr><th>Supplier</th><th className="num">Bills</th><th className="num">Billed (TZS)</th><th className="num">Paid (TZS)</th><th className="num">To pay (TZS)</th><th>Owed since</th><th aria-label="Statement" /></tr></thead>
+            <thead><tr><th>Supplier</th><th className="num">Bills</th><th className="num">Billed (TZS)</th><th className="num">Paid (TZS)</th><th className="num">To pay (TZS)</th><th>Owed since</th>{phone ? <th aria-label="Statement" /> : <th className="ra-col">Action</th>}</tr></thead>
             <tbody>
               {owe.length === 0 ? <tr><td colSpan={7} className="text-muted">Nothing to pay suppliers.</td></tr> : owe.map(s => (
-                <tr key={s.id}>
+                <tr key={s.id} {...opens(supplierDoc(s))}>
                   <td>{s.name}</td><td className="num">{s.bills}</td><td className="num">{amt(s.billed)}</td><td className="num">{amt(s.paid)}</td>
                   <td className="num"><strong>{amt(s.owed)}</strong></td><td>{tableDate(s.since) ?? ''}</td>
-                  <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(`/print/supplier-statement/${s.id}?from=${yearStart}&to=${today}`)}><Printer size={13} /> Statement</button></td>
+                  {phone ? <td style={{ textAlign: 'right' }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(supplierDoc(s))}><Printer size={13} /> Statement</button></td>
+                    : <td className="ra-col" onClick={e => e.stopPropagation()}><IconAction label="Statement" icon={FileText} onClick={() => openDoc(supplierDoc(s))} /></td>}
                 </tr>
               ))}
             </tbody>

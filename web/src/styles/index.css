@@ -3526,3 +3526,5 @@ td.ra-col > * + * { margin-left: 4px; }
 .ra-list button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap; cursor: pointer; }
 .ra-list button:hover { background: var(--bg-hover, rgba(127,127,127,.12)); }
 .ra-list .is-danger { color: var(--color-error); }
+.ra-sure { display: inline-flex; align-items: center; gap: 8px; }
+tr.ra-off > td:not(.ra-col) { opacity: .55; }
