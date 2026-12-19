@@ -115,11 +115,11 @@ async function loadDailyUpdates({ inBranch, today }) {
     .sort((x, y) => (x.day === y.day ? (x.at < y.at ? 1 : -1) : x.day < y.day ? 1 : -1));
 }
 
-async function loadNeeds({ inBranch, today }) {
+export async function loadNeeds({ inBranch, today }) {
   const [ch, cr, ps, pr, pp, po, daily] = await Promise.all([
     supabase.from('pending_changes').select('branch_id').eq('status', 'pending'),
     // approved is not paid: it stays here until it is paid (2026-11-16, the user)
-    supabase.from('cash_requests').select('branch_id').in('status', ['with_directors', 'approved']),
+    supabase.from('cash_requests').select('branch_id, status').in('status', ['with_directors', 'approved']),
     supabase.from('pay_sheets').select('branch_id, status, period_end, cycle').in('status', ['draft', 'approved']).neq('cycle', 'weekly'),   // casuals' sheets are the BM's (115)
     supabase.from('purchase_requests').select('branch_id').eq('status', 'waiting'),
     // proofs of payment waiting for a director (105)
@@ -129,11 +129,12 @@ async function loadNeeds({ inBranch, today }) {
     loadDailyUpdates({ inBranch, today }).catch(() => null),
   ]);
   const pay = (ps.data || []).filter(x => inBranch(x.branch_id));
+  const cash = (cr.data || []).filter(x => inBranch(x.branch_id));
   return [
-    // always first, until each director has read it (2026-12-02, the user)
+    // on top, its number in the status colour: orange to approve, blue approved and to pay (2026-12-19, the user)
+    { key: 'cash', count: cash.length, label: 'weekly cash requests', to: '/weekly-cash', tone: cash.some(x => x.status === 'with_directors') ? 'ask-moving' : 'ask-approved' },
+    // then the daily report, until each director has read it (2026-12-02, the user)
     { key: 'daily', count: daily?.length ?? 0, label: 'daily report updated', to: '/daily-report', rows: daily ?? [] },
-    // urgent: the branch can't start its week without it (2026-12-19, the user)
-    { key: 'cash', count: (cr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'weekly cash requests', to: '/weekly-cash' },
     { key: 'requests', count: (pr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'purchase requests waiting', to: '/orders' },
     { key: 'orders', count: po.filter(x => inBranch(x.branch_id)).length, label: 'orders to pay', to: '/orders' },
     { key: 'proofs', count: (pp.data || []).filter(x => inBranch(x.branch_id)).length, label: 'payments to confirm', to: '/approvals?tab=payments' },

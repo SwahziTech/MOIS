@@ -174,7 +174,9 @@ export default function DirectorBoard() {
     try {
       const refs = await loadInventoryRefs();
       setRefs(refs);
-      setD(await loadDirectorBoard({ inBranch, today, refs }));
+      const board = await loadDirectorBoard({ inBranch, today, refs });
+      setD(board);
+      if (board.needs) window.dispatchEvent(new CustomEvent('mois:needs', { detail: board.needs }));   // the bell shows the same total
       // stock at cost asks the database item by item, so it follows when ready
       loadStockBlock({ inBranch, branchId, branches, today, refs }).then(setStock).catch(e => { console.error(e); setStock(null); });
     } catch (e) { console.error(e); setError("We couldn't load the dashboard."); }

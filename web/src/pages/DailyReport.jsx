@@ -45,7 +45,7 @@ export default function DailyReport() {
     try {
       setFacts(await loadDayFacts({ branchId, date, today, refs }));
       // seen by me: it leaves my "Needs you now" until something new is entered for that day (151)
-      supabase.rpc('mark_daily_report_seen', { p_branch: branchId, p_day: date }).then(() => {}, () => {});
+      supabase.rpc('mark_daily_report_seen', { p_branch: branchId, p_day: date }).then(() => window.dispatchEvent(new Event('mois:approvals-changed')), () => {});
     } catch (e) { console.error(e); setError("We couldn't load the day."); }
   }
   useEffect(() => { load(); }, [branchId, date, refs]); // eslint-disable-line react-hooks/exhaustive-deps

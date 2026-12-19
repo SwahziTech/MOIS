@@ -96,13 +96,13 @@ export default function NeedsNow({ needs, canConfirm, inBranch, onChanged }) {
           const label = (LABEL[x.key] ?? x.label).toLowerCase();
           const on = shownKey === x.key;
           const body = <>
-            <strong className="nn-count">{x.count}</strong>
-            <span className="nn-label">{label}{x.key === 'cash' && <span className="badge badge-error nn-urgent">Urgent</span>}{x.key === 'requests' && sums.requestNames && <small className="nn-what">{sums.requestNames}</small>}{x.key === 'daily' && x.rows?.[0] && <small className="nn-what">{branchNameOf(x.rows[0].branch_id)} · {dateText(x.rows[0].day)}{x.rows.length > 1 ? ` + ${x.rows.length - 1} more` : ''}</small>}</span>
+            <strong className={`nn-count${x.tone ? ` ${x.tone}` : ''}`}>{x.count}</strong>
+            <span className="nn-label">{label}{x.key === 'requests' && sums.requestNames && <small className="nn-what">{sums.requestNames}</small>}{x.key === 'daily' && x.rows?.[0] && <small className="nn-what">{branchNameOf(x.rows[0].branch_id)} · {dateText(x.rows[0].day)}{x.rows.length > 1 ? ` + ${x.rows.length - 1} more` : ''}</small>}</span>
             <span className="nn-sum">{summaryOf(x)}</span>
             <ChevronDown size={18} className="nn-chev" />
           </>;
           return (
-            <div key={x.key} className={`nn-row${on ? ' is-open' : ''}${x.key === 'cash' ? ' is-urgent' : ''}`}>
+            <div key={x.key} className={`nn-row${on ? ' is-open' : ''}`}>
               {isOpenable(x)
                 ? <button type="button" className="nn-row-head" aria-expanded={on} onClick={() => setOpenKey(on ? null : x.key)}>{body}</button>
                 : <Link to={x.to} className="nn-row-head">{body}</Link>}

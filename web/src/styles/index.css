@@ -3421,7 +3421,7 @@ button.dd-need { background: none; border: 0; border-bottom: 2px solid transpare
 .nn-sum { flex: 1 1 auto; min-width: 0; text-align: right; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nn-chev { flex-shrink: 0; color: var(--text-muted); transition: transform .15s; }
 .nn-row.is-open .nn-chev { transform: rotate(180deg); color: var(--accent); }
-.nn-row.is-open .nn-count { color: var(--accent); }
+.nn-row.is-open .nn-count:not(.ask-moving):not(.ask-approved) { color: var(--accent); }
 .nn-row-head:hover .nn-label { text-decoration: underline; }
 .nn-row .nn-open { margin: 0 0 10px; padding-top: 0; border-top: 0; }
 .nn-label .nn-what { display: block; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3506,9 +3506,6 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .cp-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cp-steps li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 6px; border-top: 3px solid var(--border-strong); color: var(--text-muted); font-size: var(--text-sm); }
 .cp-steps li.is-done { border-color: var(--color-success); color: var(--text-primary); }
-/* the directors' urgent row */
-.nn-row.is-urgent { border-left: 3px solid var(--color-error); padding-left: 8px; }
-.nn-urgent { margin-left: 8px; }
 /* a casual's deactivate icon beside Attendance */
 .st-att-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 /* weekly cash: the amount asked by status, readable on the dark background too (2026-12-19) */
@@ -3516,3 +3513,4 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .ask-approved { color: var(--color-info); font-weight: 600; }
 [data-theme='dark'] .ask-moving { color: #F59E42; }
 [data-theme='dark'] .ask-approved { color: #6CB2F2; }
+.nn-count.ask-moving, .nn-count.ask-approved { font-weight: 700; }
