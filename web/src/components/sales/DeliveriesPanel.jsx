@@ -10,6 +10,8 @@ import EmptyState from '../EmptyState';
 import Modal from '../Modal';
 import { tableDate, tableDateTime } from '../../lib/format';
 import { qtyText } from '../../lib/inventory';
+import { isPhoneDevice } from '../../lib/device';
+import IconAction from '../IconAction';
 
 const STATUS = { on_the_way: 'On the way', delivered: 'Delivered' };
 const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -27,6 +29,8 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
   // arrived, or a customer's own collection); Delivered — a delivery confirmed arrived
   const [filter, setFilter] = useState('collected');
   const [confirming, setConfirming] = useState(null);
+  // computer: Status, then Action at the far right, icons with hover labels (2026-12-19, the user); the phone keeps its own order
+  const phone = isPhoneDevice();
   async function load() {
     setError('');
     const { data, error: err } = await supabase.from('sale_deliveries')
@@ -76,7 +80,7 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
       {!tracked && rows?.length > 0 && <div className="alert alert-warning">Delivery tracking isn't set up on this system yet.</div>}
       <div className="card"><div className="table-container">
         <table>
-          <thead><tr><th>Date</th><th>Delivery note</th><th>Customer</th><th>Product</th><th style={{ textAlign: 'right' }}>Qty</th><th>Site</th><th>Driver · truck</th><th /><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th><th>Delivery note</th><th>Customer</th><th>Product</th><th style={{ textAlign: 'right' }}>Qty</th><th>Site</th><th>Driver · truck</th>{phone ? <><th /><th>Status</th></> : <><th>Status</th><th className="ra-col">Action</th></>}</tr></thead>
           <tbody>
             {rows === null ? <tr><td colSpan={9}><span className="skeleton" /></td></tr>
             : shown.length === 0 ? <tr><td colSpan={9}><EmptyState icon={Truck} title="Nothing here" description={filter === 'collected' ? 'No goods collected.' : filter === 'delivered' ? 'No deliveries confirmed.' : 'No delivery notes.'} /></td></tr>
@@ -90,11 +94,11 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{items(r).map((x, k) => <div key={k}>{qtyText(x.qty)} <span className="pl-help">{x.unit}</span></div>)}</td>
                   <td>{r.sale.site || ''}</td>
                   <td>{r.kind === 'collection' ? <>{r.vehicle || <span className="pl-help">the customer's own</span>}</> : [r.driver, r.vehicle].filter(Boolean).join(' · ') || <span className="pl-help">—</span>}</td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {phone && <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {canAct && r.status === 'on_the_way' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirming(r)}>Delivered…</button>}
                     {r.pod_file_path && <PodPhoto row={r} />}
                     <button type="button" className="icon-btn" aria-label="Print the delivery note" title="Print the delivery note" onClick={() => window.open(`/print/sale/${r.sale.id}?doc=delivery&delivery=${r.id}`, '_blank', 'noopener')}><Printer size={15} /></button>
-                  </td>
+                  </td>}
                   <td>{(() => {
                     const got = r.pod_received_by || r.received_by;
                     const when = r.kind === 'delivery' && r.delivered_at ? ` · ${tableDateTime(r.delivered_at)}` : '';
@@ -102,6 +106,11 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
                       ? <span className="badge badge-success" title={`Received by ${got || '—'}${when}${r.pod_note ? ` · ${r.pod_note}` : ''}`}>Delivered</span>
                       : <span className={`badge ${r.status === 'on_the_way' ? 'badge-warning' : 'badge-neutral'}`} title={r.status === 'on_the_way' ? 'Left with our driver: confirm Delivered when it arrives' : `Collected by ${got || 'the customer'}`}>Collected</span>;
                   })()}</td>
+                  {!phone && <td className="ra-col">
+                    {canAct && r.status === 'on_the_way' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirming(r)}>Delivered</button>}
+                    {r.pod_file_path && <PodPhoto row={r} />}
+                    <IconAction label="Print" icon={Printer} onClick={() => window.open(`/print/sale/${r.sale.id}?doc=delivery&delivery=${r.id}`, '_blank', 'noopener')} />
+                  </td>}
                 </tr>
               )),
             ])}
@@ -125,7 +134,8 @@ function PodPhoto({ row }) {
   }
   return (
     <>
-      <button type="button" className="icon-btn" aria-label="Open the delivery photo" title="Delivery photo" onClick={show}><Camera size={15} /></button>
+      {isPhoneDevice() ? <button type="button" className="icon-btn" aria-label="Open the delivery photo" title="Delivery photo" onClick={show}><Camera size={15} /></button>
+        : <IconAction label="Proof" icon={Camera} onClick={show} />}
       {open && url && (
         <Modal title={`Delivered — DN-${row.delivery_no}`} onClose={() => setOpen(false)} size="lg"
           footer={<button type="button" className="btn btn-primary" onClick={() => setOpen(false)}>Close</button>}>

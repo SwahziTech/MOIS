@@ -3514,3 +3514,9 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 [data-theme='dark'] .ask-moving { color: #F59E42; }
 [data-theme='dark'] .ask-approved { color: #6CB2F2; }
 .nn-count.ask-moving, .nn-count.ask-approved { font-weight: 700; }
+/* row actions on a computer (2026-12-19): the Action column at the far right, icons with a dark label on hover */
+.ra-col { text-align: right !important; white-space: nowrap; width: 1%; }
+td.ra-col > * { vertical-align: middle; }
+td.ra-col > * + * { margin-left: 4px; }
+.ra-icon { position: relative; }
+.ra-icon:hover::after, .ra-icon:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20; padding: 3px 8px; border-radius: 6px; background: #14120f; color: #fff; border: 1px solid rgba(255,255,255,.18); font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; }
