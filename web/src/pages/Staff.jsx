@@ -6,7 +6,7 @@ import { weekRange, weekLabel } from '../lib/periods';
 import PeriodBar from '../components/PeriodBar';
 import { useSessionPeriod } from '../lib/sessionPeriod';
 import { Link, useSearchParams } from 'react-router-dom';
-import { HardHat, Plus, Printer, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { UserX, UserCheck, HardHat, Plus, Printer, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useUrlTab } from '../lib/urlTab';
 import { useAuth } from '../hooks/useAuth';
@@ -180,11 +180,19 @@ export default function Staff() {
   const inTab = useMemo(() => here.filter(ofTab), [here, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    // casuals change often: someone no longer working shows only for a period they worked in
-    return inTab.filter(s => !isCasualTab || s.status === 'active' || daysIn(s.id, periodFrom, periodTo) > 0 || overtimeIn(s.id, periodFrom, periodTo) > 0)
-      .filter(s => !q || `${s.full_name} ${s.job_title ?? ''} ${s.phone ?? ''}`.toLowerCase().includes(q))
+    // deactivated people stay on the list, at the bottom (2026-12-19, the user)
+    return inTab.filter(s => !q || `${s.full_name} ${s.job_title ?? ''} ${s.phone ?? ''}`.toLowerCase().includes(q))
       .sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1));
-  }, [inTab, search, isCasualTab, att, overtime, restDay, periodFrom, periodTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inTab, search]);
+  // casuals come and go (2026-12-19, the user): deactivated, they leave the teams, attendance and new pay sheets;
+  // days already worked are still paid. Activating brings them back, into the same team.
+  async function setWorking(s, on) {
+    setAttBusy(s.id);
+    const { error: err } = await supabase.from('staff').update({ status: on ? 'active' : 'left', left_on: on ? null : today }).eq('id', s.id);
+    setAttBusy('');
+    if (err) { setError(dbErrorMessage(err)); return; }
+    await load();
+  }
   const working = inTab.filter(s => s.status === 'active');
   const payTotal = working.reduce((t, s) => t + Number(s.pay_rate || 0), 0);
   // earned in the period by attendance: everyone on this tab, also anyone who has since left
@@ -282,7 +290,7 @@ export default function Staff() {
                 <div className="co-details">
                   <span>{s.kind ? KIND[s.kind] : <span className="text-warning">Employed or casual?</span>}</span>
                   <span className="pl-help">paid {CYCLE[cycleOf(s)].toLowerCase()}</span>
-                  {s.status !== 'active' && <span className="pl-help">left{s.left_on ? ` ${dateText(s.left_on)}` : ''}</span>}
+                  {s.status !== 'active' && <span className="pl-help">{isCasualTab ? 'not active since' : 'left'}{s.left_on ? ` ${dateText(s.left_on)}` : ''}</span>}
                 </div>
                 {(() => {
                   // deducted apart from NSSF / PAYE: missed days and other deductions (2026-12-09, the user) — click for the working-out
@@ -295,8 +303,12 @@ export default function Staff() {
                 })()}
                 <div className="st-att" onDoubleClick={e => e.stopPropagation()}>
                   <span className="pl-help st-att-sum">{daysIn(s.id, periodFrom, periodTo)} days {periodWord}</span>
+                  <span className="st-att-acts">
+                  {isCasualTab && canManage && <button type="button" className="btn btn-ghost btn-sm" disabled={attBusy === s.id} aria-label={`${s.status === 'active' ? 'Deactivate' : 'Activate'} ${s.full_name}`}
+                    title={s.status === 'active' ? 'Deactivate: off the teams and new payments' : 'Activate again'} onClick={e => { e.stopPropagation(); setWorking(s, s.status !== 'active'); }}>{s.status === 'active' ? <UserX size={16} /> : <UserCheck size={16} />}</button>}
                   <Link className="btn btn-outline btn-sm st-att-link" onClick={e => e.stopPropagation()}
                     to={`/staff?tab=${isCasualTab ? 'attcasual' : 'attendance'}&${wmNow.isWeek ? `week=${wmNow.monday}` : `month=${wmNow.monthStart}`}&person=${s.id}`}>Attendance</Link>
+                  </span>
                 </div>
               </div>
             ))}

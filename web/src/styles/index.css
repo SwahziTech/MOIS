@@ -3494,3 +3494,20 @@ td.date-repeat, td.date-repeat * { color: transparent !important; }
 .date-input-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .date-input-btn:hover:not(:disabled) { background: var(--bg-sidebar-hover); color: var(--text-primary); }
 .date-input-native { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; z-index: -1; border: 0; padding: 0; }
+
+/* Back, for the installed app (2026-12-19): very small, at the top left */
+.tm-back { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-secondary); cursor: pointer; }
+.tm-back:hover:not(:disabled) { background: var(--bg-sidebar-hover); color: var(--text-primary); }
+.tm-back:disabled { opacity: .3; cursor: default; }
+/* weekly cash progress (169): a small bar in the list, named steps in the window */
+.cp-bar { display: flex; gap: 2px; width: 64px; margin-top: 4px; }
+.cp-bar i { flex: 1; height: 3px; border-radius: 2px; background: var(--border-strong); }
+.cp-bar i.is-done { background: var(--color-success); }
+.cp-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cp-steps li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 6px; border-top: 3px solid var(--border-strong); color: var(--text-muted); font-size: var(--text-sm); }
+.cp-steps li.is-done { border-color: var(--color-success); color: var(--text-primary); }
+/* the directors' urgent row */
+.nn-row.is-urgent { border-left: 3px solid var(--color-error); padding-left: 8px; }
+.nn-urgent { margin-left: 8px; }
+/* a casual's deactivate icon beside Attendance */
+.st-att-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }

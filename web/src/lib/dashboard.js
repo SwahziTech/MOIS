@@ -83,13 +83,15 @@ export async function loadRecentSales({ inBranch }) {
 
 /** Things waiting for someone: pay sheets, purchase requests, review flags */
 export async function loadWaiting({ inBranch, today }) {
-  const [ps, pr, rf, ld] = await Promise.all([
+  const [ps, pr, rf, ld, wc] = await Promise.all([
     supabase.from('pay_sheets').select('branch_id, status').in('status', ['draft', 'approved']),
     supabase.from('purchase_requests').select('branch_id, status').eq('status', 'waiting'),
     supabase.from('review_flags').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     supabase.from('leads').select('branch_id, next_follow_up, stage').not('stage', 'in', '(won,lost)').lte('next_follow_up', today),
+    supabase.from('cash_requests').select('id, branch_id, week_ending').eq('status', 'submitted'),
   ]);
   return {
+    cash: (wc.data || []).filter(x => inBranch(x.branch_id)),   // submitted to the branch manager (169)
     payToApprove: (ps.data || []).filter(x => inBranch(x.branch_id) && x.status === 'draft').length,
     payToPay: (ps.data || []).filter(x => inBranch(x.branch_id) && x.status === 'approved').length,
     requests: (pr.data || []).filter(x => inBranch(x.branch_id)).length,

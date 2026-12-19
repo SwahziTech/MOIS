@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { tableDate } from './format';
 
 /*
  * In-app alerts (PRD 4.16, 2026-10-30): worked out from the data each person
@@ -79,6 +80,29 @@ export async function loadAlerts({ can, inBranch, today }) {
       const r = await supabase.from('purchase_requests').select('branch_id').eq('status', 'waiting');
       const n = ok(r).filter(x => inBranch(x.branch_id)).length;
       add('requests', n, 'info', `${n} purchase request${n === 1 ? '' : 's'} waiting for a decision`, '/orders');
+    })());
+  }
+  // weekly cash (169): each step tells the next person, and the branch sees how far it is. The key carries the
+  // request, its step and when, so every move shows as new on the bell
+  if (can('cash.request') || can('cash.branch_approve') || can('cash.approve')) {
+    jobs.push((async () => {
+      const r = await supabase.from('cash_requests').select('id, branch_id, week_ending, status, submitted_at, sent_at, decided_at, paid_on')
+        .in('status', ['draft', 'submitted', 'with_directors', 'approved', 'rejected', 'paid']).gte('week_ending', days(today, -28));
+      const director = can('cash.approve'); const manager = can('cash.branch_approve');
+      for (const x of ok(r).filter(q => inBranch(q.branch_id))) {
+        const week = `Weekly cash ${tableDate(x.week_ending)}`;
+        const to = `/weekly-cash?open=${x.id}&branch=${x.branch_id}`;
+        const say = (level, text) => add(`cash-${x.id}-${x.status}-${x.paid_on ?? x.decided_at ?? x.sent_at ?? x.submitted_at}`, 1, level, `${week}: ${text}`, to);
+        if (director) {
+          if (x.status === 'with_directors') say('warn', 'to approve');
+          else if (x.status === 'approved') say('warn', 'approved, to pay');
+        } else if (x.status === 'submitted') say(manager ? 'warn' : 'info', manager ? 'submitted, check and post it' : 'with the branch manager');
+        else if (x.status === 'draft') { if (x.submitted_at || x.sent_at) say('warn', 'sent back to change'); }
+        else if (x.status === 'with_directors') say('info', 'posted, waiting for the directors');
+        else if (x.status === 'approved') say('info', 'approved, waiting for payment');
+        else if (x.status === 'rejected') { if (x.decided_at?.slice(0, 10) >= days(today, -7)) say('warn', 'turned down'); }
+        else if (x.paid_on >= days(today, -3)) say('info', 'paid');
+      }
     })());
   }
   if (can('payroll.approve')) {

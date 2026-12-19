@@ -13,6 +13,7 @@ import { readWeeklySheet, listWeeklySheets } from '../lib/weeklyCashExcel';
 import { guessCategory, fillCategories } from '../lib/expenseGuess';
 import WeeklyCashDocDialog from '../components/finance/WeeklyCashDocDialog';
 import WeeklyCashViewer from '../components/finance/WeeklyCashViewer';
+import CashProgress from '../components/finance/CashProgress';
 import { PayModal } from '../components/dashboard/DirectorPayments';
 import { useSearchParams } from 'react-router-dom';
 import { saveWeeklyCash } from '../components/purchases/PaidFrom';
@@ -74,7 +75,9 @@ function sheetSums(rows) {
   const rs = sheetRows(sheetParts(rows));
   return { opening: num(rs[0].cash_in), sent: num(rs[1].cash_in) ?? 0, spent: rs[rs.length - 2].cash_out, closing: rs[rs.length - 1].cash_in };
 }
-const STATUS = { draft: ['Draft', 'badge-neutral'], with_directors: ['Posted', 'badge-warning'], approved: ['Approved', 'badge-info'], rejected: ['Turned down', 'badge-error'], paid: ['Paid', 'badge-success'], cancelled: ['Cancelled', 'badge-neutral'] };
+const STATUS = { draft: ['Draft', 'badge-neutral'], submitted: ['Submitted', 'badge-warning'], with_directors: ['Posted', 'badge-warning'], approved: ['Approved', 'badge-info'], rejected: ['Turned down', 'badge-error'], paid: ['Paid', 'badge-success'], cancelled: ['Cancelled', 'badge-neutral'] };
+// a draft that was already submitted or posted came back to be changed (169)
+const badgeOf = r => (r?.status === 'draft' && (r.submitted_at || r.sent_at) ? ['To change', 'badge-warning'] : STATUS[r?.status ?? 'draft']);
 const asked = r => (r.lines || []).reduce((t, l) => t + Number(l.amount), 0);
 const approvedOf = r => (r.lines || []).reduce((t, l) => t + Number(l.approved_amount ?? l.amount), 0);
 
@@ -123,7 +126,11 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
     // what was bought with each purchase payment: its materials, from the receipt
     const moveIds = [...new Set((pp.data || []).map(p => p.purchase?.movement_id))].filter(Boolean);   // coming-later purchases have none yet
     const tx = moveIds.length ? (await supabase.from('inventory_transactions').select('movement_id, material_id, entered_quantity, entered_unit_id').in('movement_id', moveIds)).data || [] : [];
-    setData({ requests: rq.data || [], expenses: ex.data || [], payments: pp.data || [], cats: cats.data || [], refs, tx });
+    // who submitted, posted, approved and paid (169)
+    const ids = [...new Set((rq.data || []).flatMap(r => [r.submitted_by, r.sent_by, r.decided_by, r.paid_by]).filter(Boolean))];
+    const ppl = ids.length ? (await supabase.from('profiles').select('id, first_name, last_name').in('id', ids)).data || [] : [];
+    const people = Object.fromEntries(ppl.map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(' ')]));
+    setData({ people, requests: rq.data || [], expenses: ex.data || [], payments: pp.data || [], cats: cats.data || [], refs, tx });
   }
   useEffect(() => { setData(null); load(); }, [branchId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (embed) return; const b = params.get('branch'); if (b && b !== branchId) setBranchId(b); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -215,13 +222,15 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
   const inP = d => !cp.from || period.key === 'all' || (d >= cp.from && d <= cp.to);
   const touches = (start) => period.key === 'all' || (start <= cp.to && addDays(start, 7) > cp.from);
   const sheetDay = t => { const v = String(t ?? '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; const d = v ? new Date(`${v.replace(/^[A-Za-z]{3},\s*/, '')} UTC`) : null; return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null; };
+  const firstId = here.filter(r => !['cancelled', 'rejected'].includes(r.status)).sort((a, b) => (a.week_ending < b.week_ending ? -1 : 1))[0]?.id;
   const listRows = [
     ...here.filter(r => touches(r.week_ending)).map(r => {
       const w = r.week_ending <= saturdayOf(today) ? weekOf(addDays(r.week_ending, 7)) : null;
       const sent = r.status === 'paid' ? [{ day: r.paid_on || r.week_ending, amount: Number(r.paid_amount) }] : [];
-      return { key: r.id, start: r.week_ending, r, sent, spent: (w?.lines || []).map(l => ({ day: l.date, amount: l.amount })), closing: w?.closing ?? null };
+      return { key: r.id, start: r.week_ending, r, sent, spent: w?.fromSheet ? (w.spent ? [{ day: r.week_ending, amount: w.spent }] : []) : (w?.lines || []).map(l => ({ day: l.date, amount: l.amount })), closing: w?.closing ?? null };
     }),
-    ...here.filter(r => r.last_week?.rows?.length && !['cancelled', 'rejected'].includes(r.status) && touches(addDays(r.week_ending, -7))).map(r => {
+    // only the first request has a week before MOIS (2026-12-19, the user); every later sheet is a week already listed
+    ...here.filter(r => r.id === firstId && r.last_week?.rows?.length && touches(addDays(r.week_ending, -7))).map(r => {
       const rs = r.last_week.rows, start = addDays(r.week_ending, -7);
       const bd = sheetDay(rs.find(x => /^\s*balance\s*$/i.test(x.description || ''))?.date);
       const day = bd && bd >= start && bd < r.week_ending ? bd : start;
@@ -295,7 +304,7 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
                   return (
                     <tr key={r.id} className="clickable-row" onClick={() => setOpen(r)}>
                       <td>{tableDate(r.week_ending)}{r.source === 'excel' && <div className="pl-help">from Excel</div>}</td>
-                      <td><span className={`badge ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span></td>
+                      <td><span className={`badge ${badgeOf(r)[1]}`}>{badgeOf(r)[0]}</span><CashProgress request={r} /></td>
                       <td className="num">{formatAmount(asked(r))}</td>
                       <td className="num">{r.status === 'paid' ? fig(row.sent) : ''}</td>
                       <td className="num">{row.closing != null ? fig(row.spent) : ''}</td>
@@ -329,7 +338,9 @@ export default function WeeklyCash({ embed = null, onEmbedClose, onEmbedSaved })
 function RequestModal({ viewOnly = false, startView = false, request, newWeek, branchId, branchName, data, weekOf, spentIn = () => [], today, money, organization, onRefresh, onClose, onSaved }) {
   const { canAt } = useAuth();
   const isNew = !request;
-  const editable = isNew || request.status === 'draft';
+  const poster = canAt('cash.branch_approve', branchId);   // the branch manager posts; the secretary submits
+  // a submitted request is the branch manager's to check and edit (169)
+  const editable = isNew || request.status === 'draft' || (request.status === 'submitted' && poster);
   const prevLive = data.requests.filter(r => !['cancelled', 'rejected'].includes(r.status) && r.id !== request?.id).sort((a, b) => (a.week_ending < b.week_ending ? 1 : -1))[0];
   const [week, setWeek] = useState(request?.week_ending ?? newWeek ?? saturdayOf(today));
   // where the money is sent: written on the request, carried from the previous week's
@@ -363,7 +374,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
     const ls = request?.lines?.length
       ? [...request.lines].sort((a, b) => a.line_no - b.line_no).map(l => ({ id: l.id, description: l.description, quantity: l.quantity != null ? String(Number(l.quantity)) : '', unit: l.unit ?? '', amount: String(Number(l.amount)), approved: l.approved_amount != null ? String(Number(l.approved_amount)) : '', categoryId: l.category_id ?? '', locked: !!l.pay_sheet_id }))
     : [{ description: '', quantity: '', unit: '', amount: '', categoryId: '' }];
-    return isNew || request.status === 'draft' ? fillCategories(ls, data.cats, catHistory).map(l => ({ ...l, catAuto: !l.locked && !!l.categoryId && !ls.find(x => x === l) })) : ls;
+    return editable ? fillCategories(ls, data.cats, catHistory).map(l => ({ ...l, catAuto: !l.locked && !!l.categoryId && !ls.find(x => x === l) })) : ls;
   });
   const setLines = setLinesRaw;
   // typing an item: its category is guessed, unless someone picked one by hand
@@ -392,8 +403,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
   const total = lines.reduce((t, l) => t + (num(l.amount) ?? 0), 0);
   const approvedTotal = lines.reduce((t, l) => t + (num(l.approved) ?? num(l.amount) ?? 0), 0);
   const st = request?.status ?? 'draft';
-  const poster = canAt('cash.branch_approve', branchId);   // the branch manager posts; the secretary submits
-  const primaryLabel = poster ? 'Post request' : 'Submit request';
+  const primaryLabel = !poster ? 'Submit request' : st === 'submitted' ? 'Approve & post' : 'Post request';
 
   // last week's summary as written (imported from the sheet, or edited here) — or worked out from the records
   const [sheetLW, setSheetLW] = useState(request?.last_week?.rows ?? null);
@@ -528,6 +538,7 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
     const { error: err } = await supabase.rpc('cash_request_step', { p_id: request.id, p_step: name, p });
     setBusy(false);
     if (err) { setError(dbErrorMessage(err)); return; }
+    window.dispatchEvent(new Event('mois:approvals-changed'));
     onSaved();
   };
   // the casual wages line comes from the approved pay sheet and stays as it is (115)
@@ -618,8 +629,10 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
     const widths = sheetWidths();
     if (widths && (id ?? request?.id ?? savedId)) await supabase.rpc('set_cash_request_widths', { p_id: id ?? request?.id ?? savedId, p_widths: widths });
     if (send) {
-      const { error: e2 } = await supabase.rpc('cash_request_step', { p_id: id ?? request?.id ?? savedId, p_step: 'send', p: {} });
+      // the branch manager posts it to the directors; anyone else hands it to the branch manager (169)
+      const { error: e2 } = await supabase.rpc('cash_request_step', { p_id: id ?? request?.id ?? savedId, p_step: poster ? 'send' : 'submit', p: {} });
       if (e2) { setBusy(false); setError(dbErrorMessage(e2)); return null; }
+      window.dispatchEvent(new Event('mois:approvals-changed'));
     }
     setBusy(false);
     if (recErr) { await onRefresh?.(); setError(`Not sent: a spending item could not be recorded — ${dbErrorMessage(recErr)}`); return null; }
@@ -746,17 +759,18 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
     {docMode && (
       <WeeklyCashDocDialog doc={docModel()} mode={docMode} note={docMode === 'review' ? postNote() : null} defaultFormat={docMode === 'review' || !editable ? 'pdf' : 'excel'} busy={busy}
         confirmLabel={primaryLabel} onClose={() => setDocMode(null)}
-        onConfirm={async () => { await save({ send: poster }); setDocMode(null); }} />
+        onConfirm={async () => { await save({ send: true }); setDocMode(null); }} />
     )}
     {!viewOnly && <Modal title="WEEKLY CASH REPORT" onClose={onClose} size="xl"
       footer={<>
         <div className="wc-foot-left">
           <button type="button" className="btn btn-ghost" onClick={() => setDocMode('export')}><Download size={14} /> Export</button>
           <button type="button" className="btn btn-ghost" title="Full screen, as the PDF page" aria-label="Full screen" onClick={() => setViewing(true)}><Maximize2 size={14} /></button>
-          {!isNew && ['draft', 'with_directors'].includes(st) && canAt('cash.request', branchId) && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => step('cancel')}>Cancel request</button>}
+          {!isNew && ['draft', 'submitted', 'with_directors'].includes(st) && canAt('cash.request', branchId) && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => step('cancel')}>Cancel request</button>}
         </div>
         {error && <span className="modal-footer-error" role="alert">{error}</span>}
-        {editable && <button type="button" className={`btn btn-outline${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={() => save()}>Save draft</button>}
+        {editable && <button type="button" className={`btn btn-outline${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={() => save()}>{st === 'submitted' ? 'Save changes' : 'Save draft'}</button>}
+        {!isNew && st === 'submitted' && <button type="button" className="btn btn-outline" disabled={busy} title={poster ? 'Back to the person who prepared it' : 'Take it back from the branch manager to change it'} onClick={() => step('back_to_draft', { note })}>{poster ? 'Send back to change' : 'Take back to change'}</button>}
         {editable && (canAt('cash.request', branchId) || poster) && <button type="button" className="btn btn-primary" disabled={busy || !!lwEdit} title={lwEdit ? "Stop editing last week's spending first (the lock or pencil on its heading)" : undefined}
           onClick={() => { setError(''); if (check()) setDocMode('review'); }}>{primaryLabel}</button>}
         {!isNew && st === 'with_directors' && canAt('cash.approve', branchId) && <>
@@ -782,9 +796,10 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
               {prevLive && <button type="button" className="btn btn-ghost btn-sm" onClick={copyLast} title="Start this week's request from last week's lines"><Copy size={14} /></button>}
               <button type="button" className="btn btn-outline btn-sm" onClick={() => fileRef.current?.click()} title="Import the branch's Excel sheet — check the lines before saving"><Upload size={14} /> Import Excel</button>
             </>}
-            <span className={`badge ${STATUS[st][1]}`}>{STATUS[st][0]}</span>
+            <span className={`badge ${badgeOf(request)[1]}`}>{badgeOf(request)[0]}</span>
           </div>
         </div>
+        {!isNew && <CashProgress request={request} people={data.people} full />}
         {!isNew && (request.decision_note || st === 'paid') && <p className="pl-help" style={{ margin: 0 }}>{request.decision_note ?? ''}{request.decision_note && st === 'paid' ? ' · ' : ''}{st === 'paid' ? `${money(Number(request.paid_amount))} sent on ${dateText(request.paid_on)}${request.paid_reference ? ` (${request.paid_reference})` : ''}` : ''}</p>}
 
         <div className="wc-tables">
@@ -868,6 +883,9 @@ function RequestModal({ viewOnly = false, startView = false, request, newWeek, b
           <label className="pe-field"><span>Account name (jina)</span><input className="form-input" disabled={!editable} value={payTo.name} onChange={e => { setPayTouched(true); setPayTo({ ...payTo, name: e.target.value }); }} /></label>
         </div>
         <label className="pe-field"><span>Notes (optional)</span><input className="form-input" disabled={!editable} value={notes} onChange={e => setNotes(e.target.value)} /></label>
+        {!isNew && st === 'submitted' && poster && (
+          <label className="pe-field"><span>What to change (if you send it back)</span><input className="form-input" value={note} onChange={e => setNote(e.target.value)} /></label>
+        )}
         {!isNew && st === 'with_directors' && canAt('cash.approve', branchId) && (
           <label className="pe-field"><span>Directors' note (needed to turn down)</span><input className="form-input" value={note} onChange={e => setNote(e.target.value)} /></label>
         )}

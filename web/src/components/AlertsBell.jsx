@@ -37,7 +37,8 @@ export default function AlertsBell() {
     const stale = lastLoad.current.key !== String(branchId) || Date.now() - lastLoad.current.at > 60000;
     const first = stale ? setTimeout(load, lastLoad.current.at ? 2000 : 1500) : null;
     const t = setInterval(load, 120000);
-    return () => { live = false; clearTimeout(first); clearInterval(t); };
+    window.addEventListener('mois:approvals-changed', load);
+    return () => { live = false; clearTimeout(first); clearInterval(t); window.removeEventListener('mois:approvals-changed', load); };
   }, [session, branchId, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return undefined;

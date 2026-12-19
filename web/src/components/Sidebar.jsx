@@ -15,7 +15,7 @@ import { roleLabel as labelOf } from '../lib/manageUsers';
 import ThemeToggle from './ThemeToggle';
 import AlertsBell from './AlertsBell';
 import { primaryRole, resolveMenu } from '../lib/menu';
-import { ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop, Eye, Undo2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, ChevronDown, PanelLeft, PanelTop, Eye, Undo2 } from 'lucide-react';
 import { ViewAsModal } from './ViewAs';
 import { PHONE_MQ } from '../lib/device';
 
@@ -274,9 +274,15 @@ export default function Sidebar() {
     navigate('/login');
   }
 
+  // the installed app has no browser bar, so a small Back of its own (2026-12-19, the user) — computer only
+  const backBtn = !phone && (
+    <button type="button" className="tm-back" title="Back" aria-label="Back" disabled={!(window.history.state?.idx > 0)} onClick={() => navigate(-1)}><ChevronLeft size={16} /></button>
+  );
+
   if (top) return (
     <header className="tm-bar" onMouseLeave={() => setPeek(false)}>
       <div className="tm-brand">
+        {backBtn}
         <span className="sidebar-logo-mark" aria-hidden="true"><LayoutGrid size={15} strokeWidth={2.2} /></span>
         <span className="tm-org truncate" title={organization?.legal_name || organization?.name}>{organization?.name || 'Organization'}</span>
         {branches.length > 0 && (
@@ -354,6 +360,7 @@ export default function Sidebar() {
     <aside className={`sidebar${open ? ' is-open' : ''}`} onMouseLeave={() => { if (!phone) setOpen(false); }}>
       {/* Logo / Org header */}
       <div className="sidebar-logo">
+        {backBtn}
         <button type="button" className="sidebar-logo-mark" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}>
           <LayoutGrid size={15} strokeWidth={2.2} />
         </button>
@@ -454,8 +461,11 @@ function usePendingApprovals(branchId, path, signedIn) {
     const load = async () => {
       let q = supabase.from('pending_changes').select('id', { count: 'exact', head: true }).eq('status', 'pending');
       if (branchId) q = q.eq('branch_id', branchId);
-      const { count: n, error } = await q;
-      if (live && !error) setCount(n ?? 0);
+      // weekly cash submitted to the branch manager waits in the same queue (169)
+      let c = supabase.from('cash_requests').select('id', { count: 'exact', head: true }).eq('status', 'submitted');
+      if (branchId) c = c.eq('branch_id', branchId);
+      const [{ count: n, error }, cash] = await Promise.all([q, c]);
+      if (live && !error) setCount((n ?? 0) + (cash.error ? 0 : cash.count ?? 0));
     };
     load();
     const timer = setInterval(load, 60000);

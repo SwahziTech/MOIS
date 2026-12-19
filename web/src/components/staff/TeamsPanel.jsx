@@ -61,6 +61,7 @@ export default function TeamsPanel({ staff, branchId, inBranch }) {
   const here = useMemo(() => (teams || []).filter(t => inBranch(t.branch_id) && (showRetired || t.status === 'active')), [teams, inBranch, showRetired]);
   const working = staff.filter(s => s.status === 'active' && (!branchId || s.branch_id === branchId));
   const prodStaff = working.filter(s => s.in_production_cost);
+  const gone = m => staff.some(s => s.id === m.staff_id && s.status !== 'active');   // deactivated in Personnel: not counted in a team
   const nameOf = m => staff.find(s => s.id === m.staff_id)?.full_name ?? m.name;
   const editing = (teams || []).find(t => t.id === editingId);
 
@@ -93,7 +94,7 @@ export default function TeamsPanel({ staff, branchId, inBranch }) {
         {teams === null ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="sk-card"><span className="skeleton" /></div>)
         : here.length === 0 ? <div className="card"><EmptyState icon={Users} title="No teams yet" description="Create a team, then add its members under Edit." /></div>
         : here.map(t => {
-          const members = t.members.filter(m => m.staff_id && m.status !== 'removed').sort((a, b) => (a.status === b.status ? nameOf(a).localeCompare(nameOf(b)) : a.status === 'active' ? -1 : 1));
+          const members = t.members.filter(m => m.staff_id && m.status !== 'removed' && !gone(m)).sort((a, b) => (a.status === b.status ? nameOf(a).localeCompare(nameOf(b)) : a.status === 'active' ? -1 : 1));
           const ld = lastDay[t.id];
           const worked = ld ? [...ld.ids].sort() : [];
           const day = ld ? dateText(ld.date) : null;
@@ -145,12 +146,13 @@ function TeamEdit({ team, staff, allStaff, organizationId, teams, onClose, onCha
   const inTeam = id => { const m = memberOf(id); return m && m.status !== 'removed'; };
   const otherTeam = id => teams.filter(t => t.id !== team.id && t.status === 'active' && t.members.some(m => m.staff_id === id && m.status === 'active')).map(t => t.name)[0];
   // members who aren't production staff any more still show, so they can be taken out
-  const extra = team.members.filter(m => m.staff_id && m.status !== 'removed' && !staff.some(s => s.id === m.staff_id))
+  const gone = m => allStaff.some(s => s.id === m.staff_id && s.status !== 'active');
+  const extra = team.members.filter(m => m.staff_id && m.status !== 'removed' && !gone(m) && !staff.some(s => s.id === m.staff_id))
     .map(m => allStaff.find(s => s.id === m.staff_id) || { id: m.staff_id, full_name: m.name });
   const people = [...staff, ...extra]
     .filter(p => !search.trim() || p.full_name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => (inTeam(b.id) ? 1 : 0) - (inTeam(a.id) ? 1 : 0) || a.full_name.localeCompare(b.full_name));
-  const count = team.members.filter(m => m.staff_id && m.status !== 'removed').length;
+  const count = team.members.filter(m => m.staff_id && m.status !== 'removed' && !gone(m)).length;
 
   async function run(key, q) {
     setError(''); setBusy(key);

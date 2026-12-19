@@ -132,9 +132,10 @@ async function loadNeeds({ inBranch, today }) {
   return [
     // always first, until each director has read it (2026-12-02, the user)
     { key: 'daily', count: daily?.length ?? 0, label: 'daily report updated', to: '/daily-report', rows: daily ?? [] },
+    // urgent: the branch can't start its week without it (2026-12-19, the user)
+    { key: 'cash', count: (cr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'weekly cash requests', to: '/weekly-cash' },
     { key: 'requests', count: (pr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'purchase requests waiting', to: '/orders' },
     { key: 'orders', count: po.filter(x => inBranch(x.branch_id)).length, label: 'orders to pay', to: '/orders' },
-    { key: 'cash', count: (cr.data || []).filter(x => inBranch(x.branch_id)).length, label: 'weekly cash requests', to: '/weekly-cash' },
     { key: 'proofs', count: (pp.data || []).filter(x => inBranch(x.branch_id)).length, label: 'payments to confirm', to: '/approvals?tab=payments' },
     { key: 'approvals', count: (ch.data || []).filter(x => !x.branch_id || inBranch(x.branch_id)).length, label: 'approvals waiting', to: '/approvals' },
     // approving pay sheets is the branch's work, not the directors' (2026-11-09, the user)

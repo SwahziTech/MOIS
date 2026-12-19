@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckSquare } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useBranch } from '../hooks/useBranch';
@@ -12,7 +13,7 @@ import ErrorState from '../components/ErrorState';
 import { SkeletonRow } from '../components/LoadingSpinner';
 import RequestDetail from '../components/approvals/RequestDetail';
 import { loadInventoryRefs } from '../lib/inventory';
-import { tableDateTime, datesInText } from '../lib/format';
+import { tableDate, tableDateTime, datesInText, formatMoney } from '../lib/format';
 
 const LOAD_ERROR = "We couldn't load approvals. Please try again.";
 
@@ -37,11 +38,12 @@ const STATUS_BADGE = { pending: 'badge-warning', approved: 'badge-success', reje
  * fits, it stays waiting with the reason.
  */
 export default function Approvals() {
-  const { session, canManage, canAt } = useAuth();
+  const { session, canManage, canAt, organization } = useAuth();
   // 153 (2026-12-08): prices and colour rules stay company-wide; the rest the branch manager decides at their branch
   const mayDecide = r => (KIND[r.kind]?.perm === 'products.manage' ? canManage('products.manage') : canAt(KIND[r.kind]?.perm ?? 'inventory.adjust', r.branch_id, null));
   const { inBranch, branchId } = useBranch();
   const [rows,    setRows]    = useState([]);
+  const [cash,    setCash]    = useState([]);   // weekly cash submitted, waiting for the branch manager (169)
   const [people,  setPeople]  = useState({});
   const [branches, setBranches] = useState({});
   const [loading, setLoading] = useState(true);
@@ -55,19 +57,21 @@ export default function Approvals() {
 
   async function load() {
     setError('');
-    const [pc, br] = await Promise.all([
+    const [pc, br, wc] = await Promise.all([
       supabase.from('pending_changes')
         .select('id, branch_id, kind, summary, payload, status, requested_by, requested_at, decided_by, decided_at, decision_note, last_error')
         .order('requested_at', { ascending: false }).limit(300),
       supabase.from('branches').select('id, name'),
+      supabase.from('cash_requests').select('id, branch_id, week_ending, submitted_by, submitted_at, lines:cash_request_lines(amount)').eq('status', 'submitted').order('submitted_at', { ascending: false }),
     ]);
     if (pc.error || br.error) { console.error(pc.error || br.error); setError(LOAD_ERROR); setLoading(false); return; }
-    const ids = [...new Set((pc.data || []).flatMap(r => [r.requested_by, r.decided_by]).filter(Boolean))];
+    const ids = [...new Set((pc.data || []).flatMap(r => [r.requested_by, r.decided_by]).concat((wc.data || []).map(c => c.submitted_by)).filter(Boolean))];
     if (ids.length) {
       const { data: ppl } = await supabase.from('profiles').select('id, first_name, last_name, email').in('id', ids);
       setPeople(Object.fromEntries((ppl || []).map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email])));
     }
     setRows(pc.data || []);
+    setCash(wc.error ? [] : wc.data || []);
     setBranches(Object.fromEntries((br.data || []).map(b => [b.id, b.name])));
     setLoading(false);
   }
@@ -104,7 +108,8 @@ export default function Approvals() {
 
   const inView = rows.filter(r => inBranch(r.branch_id));
   const shown = inView.filter(r => (tab === 'pending' ? r.status === 'pending' : r.status !== 'pending'));
-  const waiting = inView.filter(r => r.status === 'pending').length;
+  const cashHere = cash.filter(c => inBranch(c.branch_id));
+  const waiting = inView.filter(r => r.status === 'pending').length + cashHere.length;
   const when = ts => tableDateTime(ts);
 
   return (
@@ -117,8 +122,25 @@ export default function Approvals() {
             <table>
               <thead><tr><th>Request</th><th>Branch</th><th>Asked by</th><th>Status</th><th aria-label="Actions" /></tr></thead>
               <tbody>
+                {!loading && tab === 'pending' && cashHere.map(c => {
+                  const to = `/weekly-cash?open=${c.id}&branch=${c.branch_id}`;
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <div className="text-xs text-muted">Weekly cash</div>
+                        <div>Week of {tableDate(c.week_ending)} · {formatMoney((c.lines || []).reduce((t, l) => t + Number(l.amount || 0), 0), organization?.currency_code)}</div>
+                      </td>
+                      <td className="text-muted">{branches[c.branch_id] ?? '—'}</td>
+                      <td className="text-sm">{people[c.submitted_by] ?? '—'}<div className="text-xs text-muted">{when(c.submitted_at)}</div></td>
+                      <td><span className="badge badge-warning">submitted</span></td>
+                      <td style={{ textAlign: 'right', minWidth: 220 }}>
+                        <Link to={to} className={`btn btn-sm ${canAt('cash.branch_approve', c.branch_id) ? 'btn-primary' : 'btn-ghost'}`}>{canAt('cash.branch_approve', c.branch_id) ? 'Check & post' : 'Open'}</Link>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {loading ? Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} cols={5} />)
-                : shown.length === 0 ? (
+                : shown.length === 0 ? (tab === 'pending' && cashHere.length > 0 ? null :
                   <tr><td colSpan={5}>
                     <EmptyState icon={CheckSquare} title={tab === 'pending' ? 'Nothing waiting' : 'Nothing settled yet'}
                       description={tab === 'pending' ? 'Back-dated entries and corrections from the branch appear here until the branch manager approves them; prices and colour rules go to a director.' : ''} />

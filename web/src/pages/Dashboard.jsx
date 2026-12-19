@@ -154,6 +154,7 @@ function RoleDashboard({ keys, role, arranged = false, isOwner, isSecretary = fa
 
   // what needs attention (Overview)
   const alerts = d && shown === 'overview' ? [
+    ...(isBM ? d.waiting.cash : []).map(c => ({ text: `Weekly cash ${tableDate(c.week_ending)} submitted — check and post it`, to: `/weekly-cash?open=${c.id}&branch=${c.branch_id}`, warn: true })),
     d.curing.ready.length && { text: `${d.curing.ready.length} batch${d.curing.ready.length === 1 ? '' : 'es'} done curing — ready to release`, to: '/production' },
     d.orders.rows.filter(r => r.late).length && { text: `${d.orders.rows.filter(r => r.late).length} production order(s) past their due date`, to: '/production', warn: true },
     d.orders.dueSoon && { text: `${d.orders.dueSoon} production order(s) due within 7 days`, to: '/production' },
