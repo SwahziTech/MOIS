@@ -193,7 +193,7 @@ export default function Sales() {
             refs={refs} accounts={accounts.filter(a => inBranch(a.branch_id))} money={money} currency={organization?.currency_code} today={today} buyerOf={buyerOf} proofs={proofs} onOpen={id => setViewing(id)}
             canProof={id => canAt('sales.create', id, null)} organizationId={organization?.id} onChanged={load} />}
           {view === 'receipts' && <PaymentProofsList branchId={branchId} inBranch={inBranch} directorView={!canSell && canAt('sales.confirm_payments', branchId, null)} />}
-          {view === 'deliveries' && <DeliveriesPanel branchId={branchId} inBranch={inBranch} canAct={!!canSell} today={today} search={search} />}
+          {view === 'deliveries' && <DeliveriesPanel branchId={branchId} inBranch={inBranch} canAct={!!canSell} today={today} search={search} viewing={viewing} onOpen={id => setViewing(id)} />}
           {view === 'overview' && sales && refs && <SalesOverview sales={(sales || []).filter(x => inBranch(x.branch_id))} refs={refs} customers={customers} money={money} currency={organization?.currency_code} today={today} buyerOf={buyerOf} />}
           {view === 'list' && <>
           <ListToolbar id="sales-search" search={search} onSearch={setSearch} placeholder="Search number, customer, phone or EFD receipt…" />

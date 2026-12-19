@@ -22,7 +22,7 @@ const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
  * its driver and vehicle and is confirmed delivered with proof — who received
  * the goods, when, a note. A collection is delivered on the spot.
  */
-export default function DeliveriesPanel({ branchId, inBranch, canAct, today, search }) {
+export default function DeliveriesPanel({ branchId, inBranch, canAct, today, search, viewing = null, onOpen }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   // two lists (2026-11-11, the user): Collected — the goods have left the store (a delivery not yet confirmed
@@ -39,7 +39,8 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
     if (err) { console.error(err); setError("We couldn't load deliveries."); setRows([]); return; }
     setRows(data || []);
   }
-  useEffect(() => { load(); }, []);
+  // again when an opened sale is closed: a delivery may have been confirmed in it
+  useEffect(() => { if (!viewing) load(); }, [viewing]);
   const tracked = (rows || []).some(r => r.status);   // 096 applied
   const here = useMemo(() => (rows || []).filter(r => inBranch(r.sale.branch_id)), [rows, inBranch]);
   const who = r => r.sale.customer?.name ?? r.sale.walk_in_name ?? 'Walk-in';
@@ -86,7 +87,7 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
             : shown.length === 0 ? <tr><td colSpan={9}><EmptyState icon={Truck} title="Nothing here" description={filter === 'collected' ? 'No goods collected.' : filter === 'delivered' ? 'No deliveries confirmed.' : 'No delivery notes.'} /></td></tr>
             : days.map(d => [
               ...d.rows.map((r, i) => (
-                <tr key={r.id} className={i === 0 ? 'dl-first' : ''}>
+                <tr key={r.id} className={`${i === 0 ? 'dl-first' : ''}${phone ? '' : ' clickable-row'}`} title={phone ? undefined : 'Open the sale'} onClick={phone ? undefined : () => onOpen?.(r.sale.id)}>
                   <td>{i === 0 ? <>{tableDate(d.day)}<div className="pl-help">{d.rows.length} note{d.rows.length === 1 ? '' : 's'}</div></> : ''}</td>
                   <td>DN-{r.delivery_no}<div className="pl-help">sale #{r.sale.sale_no}{r.dispatched_at ? ` · ${new Date(r.dispatched_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}</div></td>
                   <td>{who(r)}</td>
@@ -106,7 +107,7 @@ export default function DeliveriesPanel({ branchId, inBranch, canAct, today, sea
                       ? <span className="badge badge-success" title={`Received by ${got || '—'}${when}${r.pod_note ? ` · ${r.pod_note}` : ''}`}>Delivered</span>
                       : <span className={`badge ${r.status === 'on_the_way' ? 'badge-warning' : 'badge-neutral'}`} title={r.status === 'on_the_way' ? 'Left with our driver: confirm Delivered when it arrives' : `Collected by ${got || 'the customer'}`}>Collected</span>;
                   })()}</td>
-                  {!phone && <td className="ra-col">
+                  {!phone && <td className="ra-col" title="" onClick={e => e.stopPropagation()}>
                     {canAct && r.status === 'on_the_way' && <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirming(r)}>Delivered</button>}
                     {r.pod_file_path && <PodPhoto row={r} />}
                     <IconAction label="Print" icon={Printer} onClick={() => window.open(`/print/sale/${r.sale.id}?doc=delivery&delivery=${r.id}`, '_blank', 'noopener')} />
